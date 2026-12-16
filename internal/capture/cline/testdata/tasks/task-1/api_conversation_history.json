@@ -1,0 +1,32 @@
+[
+  {
+    "role": "user",
+    "content": "How do I run the tests?",
+    "timestamp": "2026-02-01T10:00:00Z",
+    "project": "/tmp/cline-demo"
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {"type": "text", "text": "Run make check."},
+      {"type": "text", "text": "Then make build."}
+    ],
+    "ts": "2026-02-01T10:00:05Z"
+  },
+  {
+    "role": "user",
+    "content": "   "
+  },
+  {
+    "role": "tool",
+    "content": "ignored role"
+  },
+  {
+    "role": "assistant",
+    "content": 123
+  },
+  {
+    "role": "assistant",
+    "content": "Final answer."
+  }
+]
