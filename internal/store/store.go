@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -44,6 +45,20 @@ type Hit struct {
 	Role      string  `json:"role"`
 	TS        string  `json:"ts"`
 	Score     float64 `json:"score"`
+}
+
+// AuditEntry is one append-only row in the audit hash chain.
+type AuditEntry struct {
+	Seq         int64    `json:"seq"`
+	TS          string   `json:"ts"`
+	Actor       string   `json:"actor"`
+	Action      string   `json:"action"`
+	Scope       string   `json:"scope"`
+	QueryHash   string   `json:"query_hash"`
+	ResultIDs   []string `json:"result_ids"`
+	ResultCount int      `json:"result_count"`
+	PrevHash    string   `json:"prev_hash"`
+	Hash        string   `json:"hash"`
 }
 
 // DefaultPath returns the database path: TETHER_DB if set, otherwise
@@ -167,6 +182,21 @@ var migrations = [][]string{
 			INSERT INTO episodes_fts(rowid, text, source, role, ts)
 			VALUES (new.rowid, new.text, new.source, new.role, new.ts);
 		END`,
+	},
+	{ // v2: append-only audit log with a hash chain
+		`CREATE TABLE IF NOT EXISTS audit (
+			seq INTEGER PRIMARY KEY AUTOINCREMENT,
+			ts TEXT NOT NULL,
+			actor TEXT NOT NULL,
+			action TEXT NOT NULL,
+			scope TEXT NOT NULL DEFAULT '',
+			query_hash TEXT NOT NULL DEFAULT '',
+			result_ids TEXT NOT NULL DEFAULT '[]',
+			result_count INTEGER NOT NULL DEFAULT 0,
+			prev_hash TEXT NOT NULL DEFAULT '',
+			hash TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS audit_seq_idx ON audit(seq)`,
 	},
 }
 
@@ -302,4 +332,126 @@ func absFloat(f float64) float64 {
 		return -f
 	}
 	return f
+}
+
+// auditRowOf builds the canonical row hashed into the chain; hash is excluded.
+// Keys are sorted by encoding/json when marshaling a map, giving canonical JSON.
+func auditRowOf(e AuditEntry) map[string]any {
+	ids := e.ResultIDs
+	if ids == nil {
+		ids = []string{}
+	}
+	return map[string]any{
+		"seq":          e.Seq,
+		"ts":           e.TS,
+		"actor":        e.Actor,
+		"action":       e.Action,
+		"scope":        e.Scope,
+		"query_hash":   e.QueryHash,
+		"result_ids":   ids,
+		"result_count": e.ResultCount,
+		"prev_hash":    e.PrevHash,
+	}
+}
+
+// auditHash is SHA-256 over prevHash followed by the canonical JSON of the
+// row without its hash field.
+func auditHash(prevHash string, row map[string]any) (string, error) {
+	canon, err := json.Marshal(row)
+	if err != nil {
+		return "", fmt.Errorf("encode audit row: %w", err)
+	}
+	sum := sha256.Sum256(append([]byte(prevHash), canon...))
+	return hex.EncodeToString(sum[:]), nil
+}
+
+// AppendAudit appends one row to the audit hash chain, assigning seq and hash.
+func (s *Store) AppendAudit(ctx context.Context, e AuditEntry) error {
+	if e.TS == "" {
+		e.TS = time.Now().UTC().Format(time.RFC3339)
+	}
+	if e.ResultIDs == nil {
+		e.ResultIDs = []string{}
+	}
+	if e.ResultCount == 0 {
+		e.ResultCount = len(e.ResultIDs)
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin audit: %w", err)
+	}
+	var prevSeq int64
+	var prevHash string
+	err = tx.QueryRowContext(ctx, `SELECT seq, hash FROM audit ORDER BY seq DESC LIMIT 1`).Scan(&prevSeq, &prevHash)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		tx.Rollback()
+		return fmt.Errorf("read audit head: %w", err)
+	}
+	if errors.Is(err, sql.ErrNoRows) {
+		prevSeq, prevHash = 0, ""
+	}
+	e.Seq = prevSeq + 1
+	e.PrevHash = prevHash
+	row := auditRowOf(e)
+	hash, err := auditHash(prevHash, row)
+	if err != nil {
+		tx.Rollback()
+		return err
+	}
+	e.Hash = hash
+	idsJSON, err := json.Marshal(e.ResultIDs)
+	if err != nil {
+		tx.Rollback()
+		return fmt.Errorf("encode result ids: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO audit(seq, ts, actor, action, scope, query_hash, result_ids, result_count, prev_hash, hash)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.Seq, e.TS, e.Actor, e.Action, e.Scope, e.QueryHash, string(idsJSON), e.ResultCount, e.PrevHash, e.Hash); err != nil {
+		tx.Rollback()
+		return fmt.Errorf("insert audit: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit audit: %w", err)
+	}
+	return nil
+}
+
+// ListAudit returns audit rows newest first (seq descending). A limit <= 0
+// returns every row.
+func (s *Store) ListAudit(ctx context.Context, limit int) ([]AuditEntry, error) {
+	query := `SELECT seq, ts, actor, action, scope, query_hash, result_ids, result_count, prev_hash, hash
+		FROM audit ORDER BY seq DESC`
+	var args []any
+	if limit > 0 {
+		query += ` LIMIT ?`
+		args = append(args, limit)
+	}
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list audit: %w", err)
+	}
+	defer rows.Close()
+	out := []AuditEntry{}
+	for rows.Next() {
+		var e AuditEntry
+		var idsJSON string
+		if err := rows.Scan(&e.Seq, &e.TS, &e.Actor, &e.Action, &e.Scope, &e.QueryHash,
+			&idsJSON, &e.ResultCount, &e.PrevHash, &e.Hash); err != nil {
+			return nil, fmt.Errorf("scan audit: %w", err)
+		}
+		if idsJSON != "" {
+			if err := json.Unmarshal([]byte(idsJSON), &e.ResultIDs); err != nil {
+				return nil, fmt.Errorf("decode audit result ids: %w", err)
+			}
+		}
+		if e.ResultIDs == nil {
+			e.ResultIDs = []string{}
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("audit rows: %w", err)
+	}
+	return out, nil
 }

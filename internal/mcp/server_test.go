@@ -2,6 +2,8 @@ package mcp
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -22,7 +24,8 @@ func newTestServer(t *testing.T) *Server {
 
 func TestSearchMemoryNoMatch(t *testing.T) {
 	s := newTestServer(t)
-	out, err := s.HandleSearch(context.Background(), SearchInput{Query: "nothing here"})
+	ctx := context.Background()
+	out, err := s.HandleSearch(ctx, SearchInput{Query: "nothing here", Scopes: []string{"work", "projects"}})
 	if err != nil {
 		t.Fatalf("no-match must not error: %v", err)
 	}
@@ -31,6 +34,25 @@ func TestSearchMemoryNoMatch(t *testing.T) {
 	}
 	if out.Query != "nothing here" || out.Truncated {
 		t.Fatalf("unexpected output: %+v", out)
+	}
+	// Every search call is audited, including one that returns nothing.
+	rows, err := s.store.ListAudit(ctx, 0)
+	if err != nil {
+		t.Fatalf("list audit: %v", err)
+	}
+	if len(rows) != 1 {
+		t.Fatalf("audit rows = %d, want 1", len(rows))
+	}
+	row := rows[0]
+	qs := sha256.Sum256([]byte("nothing here"))
+	if row.Actor != "stdio" || row.Action != "search" || row.Scope != "work projects" {
+		t.Fatalf("audit row = %+v", row)
+	}
+	if row.QueryHash != hex.EncodeToString(qs[:]) {
+		t.Fatalf("query_hash = %q, want %x", row.QueryHash, qs)
+	}
+	if row.ResultCount != 0 || len(row.ResultIDs) != 0 || row.ResultIDs == nil {
+		t.Fatalf("empty result audit = %+v", row)
 	}
 }
 

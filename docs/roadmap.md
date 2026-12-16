@@ -12,7 +12,7 @@ other agent's history.
 - SQLite store with migrations: episodes, facts, audit
 - Capture adapter: Claude Code JSONL (with fixtures)
 - Capture adapter: Hermes sessions
-- Tools: `search_memory`, `get_context`
+- Tools: `search_memory`
 - stdio trust: the OS user is the identity, client name recorded in audit (OAuth in v0.3)
 - Audit log written on every read
 - A question answered end to end: "what am I working on?"
@@ -22,6 +22,7 @@ Not in v0.1: OAuth, hosted mode, write-back, embeddings (keyword search first).
 ## v0.2 — retrieval quality, more sources
 
 - Adapters: Codex CLI, Gemini CLI, Cline, Roo Code
+- Tool: `get_context`
 - Hybrid search: FTS5 + local embeddings (BGE-small via ONNX)
 - Reranker once facts exceed a few hundred
 - Facts derivation job and `remember` proposals with approval
