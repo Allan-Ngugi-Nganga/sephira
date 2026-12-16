@@ -1,0 +1,156 @@
+// Package mcp exposes the Tether memory service as MCP tools over stdio.
+package mcp
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"tether/internal/store"
+)
+
+const (
+	toolDescription = "Search the user's AI conversation history for matching episodes."
+	snippetMaxRunes = 500
+	maxQueryRunes   = 200
+)
+
+// SearchInput is the typed input for search_memory.
+type SearchInput struct {
+	Query  string   `json:"query" jsonschema:"plain text search terms"`
+	Scopes []string `json:"scopes,omitempty" jsonschema:"optional scopes to narrow the search"`
+	Limit  int      `json:"limit,omitempty" jsonschema:"max results, default 5, max 20"`
+	Since  string   `json:"since,omitempty" jsonschema:"optional RFC3339 lower bound on episode time"`
+	Until  string   `json:"until,omitempty" jsonschema:"optional RFC3339 upper bound on episode time"`
+}
+
+// Match is one entry in the search_memory response.
+type Match struct {
+	EpisodeID string  `json:"episode_id"`
+	FactID    string  `json:"fact_id,omitempty"`
+	Text      string  `json:"text"`
+	Source    string  `json:"source"`
+	Role      string  `json:"role"`
+	TS        string  `json:"ts"`
+	Score     float64 `json:"score"`
+}
+
+// SearchOutput is the structured output for search_memory.
+type SearchOutput struct {
+	Query     string  `json:"query"`
+	Matches   []Match `json:"matches"`
+	Truncated bool    `json:"truncated"`
+}
+
+// Server holds the tool handlers.
+type Server struct {
+	store *store.Store
+}
+
+// NewServer builds an MCP server with the Tether tools registered.
+func NewServer(st *store.Store) *mcp.Server {
+	s := &Server{store: st}
+	srv := mcp.NewServer(&mcp.Implementation{Name: "tether", Version: "0.1.0"}, nil)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "search_memory",
+		Description: toolDescription,
+	}, s.handleSearch)
+	return srv
+}
+
+// HandleSearch is the in-process entry point behind search_memory; tests call
+// it directly.
+func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput, error) {
+	out := SearchOutput{Query: in.Query, Matches: []Match{}}
+	n := utf8.RuneCountInString(in.Query)
+	if n < 1 || n > maxQueryRunes {
+		return out, fmt.Errorf("query must be between 1 and %d characters", maxQueryRunes)
+	}
+	limit := in.Limit
+	if limit <= 0 {
+		limit = 5
+	}
+	if limit > 20 {
+		limit = 20
+	}
+	since, err := parseTimeBound(in.Since)
+	if err != nil {
+		return out, fmt.Errorf("since: %w", err)
+	}
+	until, err := parseTimeBound(in.Until)
+	if err != nil {
+		return out, fmt.Errorf("until: %w", err)
+	}
+	if !since.IsZero() && !until.IsZero() && until.Before(since) {
+		return out, errors.New("until must not be before since")
+	}
+	// Scopes are accepted for protocol compatibility; episodes carry no scope
+	// column yet, so they do not filter in v0.1.
+	hits, truncated, err := s.store.Search(ctx, in.Query, limit, since, until)
+	if err != nil {
+		return out, err
+	}
+	for _, h := range hits {
+		out.Matches = append(out.Matches, Match{
+			EpisodeID: h.EpisodeID,
+			FactID:    h.FactID,
+			Text:      capRunes(h.Text, snippetMaxRunes),
+			Source:    h.Source,
+			Role:      h.Role,
+			TS:        h.TS,
+			Score:     h.Score,
+		})
+	}
+	out.Truncated = truncated
+	resultIDs := make([]string, 0, len(out.Matches))
+	for _, m := range out.Matches {
+		resultIDs = append(resultIDs, m.EpisodeID)
+	}
+	qsum := sha256.Sum256([]byte(in.Query))
+	if err := s.store.AppendAudit(ctx, store.AuditEntry{
+		Actor:       "stdio",
+		Action:      "search",
+		Scope:       strings.Join(in.Scopes, " "),
+		QueryHash:   hex.EncodeToString(qsum[:]),
+		ResultIDs:   resultIDs,
+		ResultCount: len(resultIDs),
+	}); err != nil {
+		return SearchOutput{}, fmt.Errorf("audit search: %w", err)
+	}
+	return out, nil
+}
+
+func (s *Server) handleSearch(ctx context.Context, _ *mcp.CallToolRequest, in SearchInput) (*mcp.CallToolResult, SearchOutput, error) {
+	out, err := s.HandleSearch(ctx, in)
+	if err != nil {
+		return nil, SearchOutput{}, err
+	}
+	return &mcp.CallToolResult{}, out, nil
+}
+
+func parseTimeBound(v string) (time.Time, error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(time.RFC3339, v)
+	if err != nil {
+		return time.Time{}, errors.New("must be RFC3339")
+	}
+	return t.UTC(), nil
+}
+
+func capRunes(s string, max int) string {
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	r := []rune(s)
+	return string(r[:max])
+}
