@@ -17,6 +17,7 @@ import (
 	"tether/internal/capture/claudecode"
 	"tether/internal/capture/cline"
 	"tether/internal/capture/codex"
+	"tether/internal/capture/cursor"
 	"tether/internal/capture/gemini"
 	"tether/internal/capture/hermes"
 	"tether/internal/capture/roo"
@@ -25,7 +26,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|gemini|hermes|cline|roo|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>]")
+	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>]")
 }
 
 func main() {
@@ -81,7 +82,7 @@ func defaultCheckpointDir() (string, error) {
 func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("capture", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	source := fs.String("source", "all", "source to capture: claude-code|codex|gemini|hermes|cline|roo|all")
+	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|all")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
 	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/tether)")
 	if err := fs.Parse(args); err != nil {
@@ -90,7 +91,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	switch *source {
 	case "claude-code", "codex", "gemini", "hermes", "cline", "roo", "all":
 	default:
-		return fmt.Errorf("unknown source %q (want claude-code, codex, gemini, hermes, cline, roo or all)", *source)
+		return fmt.Errorf("unknown source %q (want claude-code, codex, cursor, gemini, hermes, cline, roo or all)", *source)
 	}
 	path := *dbPath
 	if path == "" {
@@ -127,6 +128,13 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 			return fmt.Errorf("capture codex: %w", err)
 		}
 		fmt.Fprintf(out, "codex: %d new episodes\n", n)
+	}
+	if *source == "cursor" || *source == "all" {
+		n, err := captureCursor(ctx, st, dir)
+		if err != nil {
+			return fmt.Errorf("capture cursor: %w", err)
+		}
+		fmt.Fprintf(out, "cursor: %d new episodes\n", n)
 	}
 	if *source == "gemini" || *source == "all" {
 		n, err := captureGemini(ctx, st, dir)
@@ -281,6 +289,18 @@ func captureHermes(ctx context.Context, st *store.Store, dir string) (int, error
 		return total, err
 	}
 	return total, nil
+}
+
+func captureCursor(ctx context.Context, st *store.Store, dir string) (int, error) {
+	cp, err := cursor.OpenCheckpoint(filepath.Join(dir, "cursor.checkpoint.json"))
+	if err != nil {
+		return 0, err
+	}
+	dbs, err := cursor.Discover(time.Time{})
+	if err != nil {
+		return 0, err
+	}
+	return importTasks(ctx, st, cp.Import, dbs)
 }
 
 func captureCline(ctx context.Context, st *store.Store, dir string) (int, error) {
