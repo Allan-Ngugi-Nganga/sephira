@@ -57,7 +57,7 @@ type Server struct {
 // NewServer builds an MCP server with the Tether tools registered.
 func NewServer(st *store.Store) *mcp.Server {
 	s := &Server{store: st}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "tether", Version: "0.1.0"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "tether", Version: "0.2.0"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
@@ -70,6 +70,10 @@ func NewServer(st *store.Store) *mcp.Server {
 		Name:        "remember",
 		Description: "Propose a fact from a source episode for the user to review.",
 	}, s.handleRemember)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "get_episode",
+		Description: "Return the full record for one episode by id.",
+	}, s.handleGetEpisode)
 	return srv
 }
 
