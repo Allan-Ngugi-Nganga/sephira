@@ -1,0 +1,11 @@
+{"timestamp":"2025-06-12T10:15:30.000Z","type":"session_meta","payload":{"id":"11111111-2222-3333-4444-555555555555","timestamp":"2025-06-12T10:15:30.000Z","cwd":"/home/dev/demo","originator":"codex_cli_rs","cli_version":"0.0.0"}}
+{"timestamp":"2025-06-12T10:15:31.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Synthetic question about tests"}]}}
+{"timestamp":"2025-06-12T10:15:32.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Synthetic answer about tests"}]}}
+{"timestamp":"2025-06-12T10:15:33.000Z","type":"event_msg","payload":{"type":"user_message","message":"Synthetic follow up"}}
+{"timestamp":"2025-06-12T10:15:34.000Z","type":"event_msg","payload":{"type":"agent_message","message":"Synthetic agent event"}}
+{"timestamp":"2025-06-12T10:15:35.000Z","type":"response_item","payload":{"type":"function_call","name":"shell","arguments":"{\"command\":\"go test ./...\"}","call_id":"call_1"}}
+{"timestamp":"2025-06-12T10:15:36.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"call_1","output":"ok"}}
+{"timestamp":"2025-06-12T10:15:37.000Z","type":"response_item","payload":{"type":"message","role":"system","content":[{"type":"input_text","text":"Synthetic system prompt"}]}}
+{"timestamp":"2025-06-12T10:15:38.000Z","type":"response_item","payload":{"type":"reasoning","summary":[]}}
+{"timestamp":"2025-06-12T10:15:39.000Z","type":"unknown_event","payload":{"type":"something_new"}}
+{"timestamp":"2025-06-12T10:15:40.000Z","type":"response_item","payload":{"type":"message","role":"user",

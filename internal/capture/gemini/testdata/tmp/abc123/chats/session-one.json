@@ -1,0 +1,21 @@
+{
+  "sessionId": "gem-sess-1",
+  "projectHash": "abc123",
+  "startTime": "2026-01-02T03:04:05Z",
+  "messages": [
+    {"role": "user", "content": "Synthetic Gemini question", "timestamp": "2026-01-02T03:04:06Z"},
+    {
+      "role": "model",
+      "parts": [
+        {"text": "Synthetic Gemini reply one"},
+        {"text": "Synthetic Gemini reply two"}
+      ],
+      "timestamp": "2026-01-02T03:04:07Z"
+    },
+    {"role": "user", "content": [{"text": "Nested content part"}], "timestamp": "2026-01-02T03:04:08Z"},
+    {"role": "system", "content": "Synthetic system prompt"},
+    {"type": "model", "content": "Type-only model role", "timestamp": "2026-01-02T03:04:09Z"},
+    "malformed message",
+    {"role": "model"}
+  ]
+}
