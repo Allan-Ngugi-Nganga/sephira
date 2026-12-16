@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -130,5 +133,64 @@ func TestBuildFTSQuery(t *testing.T) {
 	}
 	if BuildFTSQuery("   ") != "" {
 		t.Fatal("expected empty query")
+	}
+}
+
+func TestAuditHashChain(t *testing.T) {
+	st := openTestStore(t)
+	ctx := context.Background()
+	first := AuditEntry{
+		TS: "2026-12-15T09:00:00Z", Actor: "stdio", Action: "search",
+		Scope: "work projects", QueryHash: "qh1", ResultIDs: []string{"e_1", "e_2"},
+		ResultCount: 2,
+	}
+	second := AuditEntry{
+		TS: "2026-12-15T09:01:00Z", Actor: "stdio", Action: "search",
+		Scope: "", QueryHash: "qh2", ResultIDs: []string{},
+	}
+	if err := st.AppendAudit(ctx, first); err != nil {
+		t.Fatalf("append first: %v", err)
+	}
+	if err := st.AppendAudit(ctx, second); err != nil {
+		t.Fatalf("append second: %v", err)
+	}
+	rows, err := st.ListAudit(ctx, 0)
+	if err != nil {
+		t.Fatalf("list: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("got %d rows, want 2", len(rows))
+	}
+	// Newest first.
+	if rows[0].Seq != 2 || rows[1].Seq != 1 {
+		t.Fatalf("order = seq %d, %d; want 2, 1", rows[0].Seq, rows[1].Seq)
+	}
+	if rows[1].PrevHash != "" {
+		t.Fatalf("first prev_hash = %q, want empty", rows[1].PrevHash)
+	}
+	if rows[0].PrevHash != rows[1].Hash {
+		t.Fatalf("chain broken: prev=%q hash1=%q", rows[0].PrevHash, rows[1].Hash)
+	}
+	for _, row := range rows {
+		rowMap := map[string]any{
+			"seq": row.Seq, "ts": row.TS, "actor": row.Actor, "action": row.Action,
+			"scope": row.Scope, "query_hash": row.QueryHash, "result_ids": row.ResultIDs,
+			"result_count": row.ResultCount, "prev_hash": row.PrevHash,
+		}
+		canon, err := json.Marshal(rowMap)
+		if err != nil {
+			t.Fatalf("marshal: %v", err)
+		}
+		sum := sha256.Sum256(append([]byte(row.PrevHash), canon...))
+		if got := hex.EncodeToString(sum[:]); got != row.Hash {
+			t.Fatalf("row %d hash = %s, recomputed %s", row.Seq, row.Hash, got)
+		}
+	}
+	if len(rows[0].ResultIDs) != 0 || rows[0].ResultCount != 0 {
+		t.Fatalf("second row result ids/count = %v/%d", rows[0].ResultIDs, rows[0].ResultCount)
+	}
+	limited, err := st.ListAudit(ctx, 1)
+	if err != nil || len(limited) != 1 || limited[0].Seq != 2 {
+		t.Fatalf("limit=1: %+v, err=%v", limited, err)
 	}
 }

@@ -3,6 +3,8 @@ package mcp
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -107,6 +109,21 @@ func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput
 		})
 	}
 	out.Truncated = truncated
+	resultIDs := make([]string, 0, len(out.Matches))
+	for _, m := range out.Matches {
+		resultIDs = append(resultIDs, m.EpisodeID)
+	}
+	qsum := sha256.Sum256([]byte(in.Query))
+	if err := s.store.AppendAudit(ctx, store.AuditEntry{
+		Actor:       "stdio",
+		Action:      "search",
+		Scope:       strings.Join(in.Scopes, " "),
+		QueryHash:   hex.EncodeToString(qsum[:]),
+		ResultIDs:   resultIDs,
+		ResultCount: len(resultIDs),
+	}); err != nil {
+		return SearchOutput{}, fmt.Errorf("audit search: %w", err)
+	}
 	return out, nil
 }
 
