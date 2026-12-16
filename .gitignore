@@ -1,0 +1,24 @@
+# do not commit
+.DS_Store
+*.swp
+
+# env and secrets, always
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+
+# local databases and captures: personal data, never commit
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/
+captures/
+
+# build output
+bin/
+dist/
+coverage.out
