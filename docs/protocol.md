@@ -1,0 +1,237 @@
+# Protocol
+
+The contract between an MCP client and the tether server. v0.1 is stdio only;
+HTTP with OAuth arrives in v0.3. Anything not written here is not part of the
+contract.
+
+Status: draft. Changes are additive until v1.0.
+
+## 1. Transports
+
+- *v0.1 — stdio.* The client launches `tether mcp` as a child process. The server
+  opens the SQLite store and serves tools over newline-delimited JSON-RPC. One
+  process per client session.
+- *v0.3 — Streamable HTTP.* `POST /mcp` on the same origin as the OAuth endpoints,
+  required Bearer token. Stateless request handling; the session id is not stored.
+
+Configuration on the server side: `TETHER_DB` (path to SQLite file, default
+`~/.local/share/tether/tether.db`), `TETHER_CAPTURE` (comma-separated source ids to
+enable at startup).
+
+Versioning: the server reports `Implementation{Name: "tether", Version: "0.x.y"}`.
+Tool names and field names are stable; new optional fields may be added in a minor
+version; removing or renaming a field is a major version. Clients must ignore
+unknown fields.
+
+## 2. Identity and auth
+
+- *stdio (v0.1).* The OS user is the identity. The server records the MCP client
+  name from `initialize.clientInfo` in the audit log as the `actor`. No token: a
+  child process cannot hold a secret its parent cannot read anyway.
+- *HTTP (v0.3).* OAuth 2.1 Bearer tokens. See section 5.
+
+## 3. Scopes
+
+Five read scopes. A request may name any subset; a token carries the granted set and
+the server never returns content outside it.
+
+| Scope | Contains | Typical use |
+| --- | --- | --- |
+| `identity` | name, location, education, one-line description | "who is the user" |
+| `work` | roles, clients, what shipped, numbers | interview and writing |
+| `voice` | writing samples, tone, idioms, things never said | drafting in the user's voice |
+| `preferences` | timezone, tools, formatting, standing rules | how to answer |
+| `projects` | project names, decisions and why, current status | "what am I working on" |
+
+Plus one write scope, granted separately: `propose` — may submit facts for
+approval (section 4.4). It never grants a direct write.
+
+Every tool call is scoped; `scopes` in the input is optional and defaults to the
+token's granted scopes. Asking for a scope the token does not hold is
+`scope_denied` (section 6).
+
+## 4. Tools
+
+All tools use typed input and structured output. Outputs include `isError` false and
+a JSON object in `structuredContent`. Times are RFC 3339 UTC.
+
+### 4.1 `search_memory` (v0.1)
+
+Input:
+
+```json
+{
+  "query": "retention dashboard read-only",
+  "scopes": ["work", "projects"],
+  "limit": 5,
+  "since": "2026-12-01T00:00:00Z",
+  "until": "2026-12-17T00:00:00Z"
+}
+```
+
+- `query` required, 1 to 200 characters, plain text. The server escapes it for
+  FTS5; punctuation never changes the parse.
+- `limit` default 5, maximum 20.
+- `since`/`until` optional.
+
+Output:
+
+```json
+{
+  "query": "retention dashboard read-only",
+  "matches": [
+    {
+      "episode_id": "e_7f3a2c",
+      "fact_id": "f_91bd04",
+      "text": "Keep the retention dashboard read-only for managers; write actions belong on the Today tab.",
+      "source": "claude-code",
+      "role": "assistant",
+      "ts": "2026-12-15T09:12:40Z",
+      "score": 0.87
+    }
+  ],
+  "truncated": false
+}
+```
+
+- *No match is not an error*: `matches: []`, `isError: false`. Agents treat that as
+  "nothing found", which is the abstain path.
+- `text` is a snippet capped at 500 characters. Full text via `get_episode`.
+- `score` is 0 to 1 and only comparable within one response; it exists for ordering,
+  not for thresholds across versions.
+- `truncated` is true when `limit` cut the result set.
+
+### 4.2 `get_context` (v0.1)
+
+The "say who I am" call, used at the start of a conversation. No query.
+
+Input: `{"scope": "work", "subject": "current projects", "budget_tokens": 300}`.
+`scope` required; `subject` optional; `budget_tokens` default 300, maximum 2000.
+
+Output:
+
+```json
+{
+  "scope": "work",
+  "as_of": "2026-12-17T10:00:00Z",
+  "facts": [
+    {
+      "id": "f_91bd04",
+      "claim": "Runs Cercle, a guest-retention product for restaurants and hotels in Nairobi.",
+      "scope": "work",
+      "valid_from": "2026-11-02",
+      "source_episode_id": "e_7f3a2c"
+    }
+  ],
+  "note": ""
+}
+```
+
+Rules: facts are active only (superseded ones excluded); the response is cut to fit
+`budget_tokens`; if nothing fits, `facts: []` and a plain `note` saying so.
+
+### 4.3 `get_episode` (v0.2)
+
+Input `{"id": "e_7f3a2c"}`. Returns the full episode record (text, source, role,
+ts, project, conversation_id). `not_found` if unknown; `scope_denied` if the
+episode is outside the token's scopes.
+
+### 4.4 `remember` (v0.2)
+
+Proposes a fact for the user to accept. Never writes a fact directly.
+
+Input: `{"claim": "Prefers Go for backend services.", "scope": "preferences", "source_episode_id": "e_7f3a2c"}`.
+`claim` 6 to 300 characters; `scope` one of the five; `source_episode_id` must exist.
+
+Output: `{"proposal_id": "p_22a9", "status": "pending"}`. A proposal expires after 7
+days if unreviewed. Requires the `propose` scope.
+
+## 5. OAuth 2.1 (v0.3)
+
+Authorization server endpoints, same origin:
+
+- `GET /.well-known/oauth-protected-resource` (RFC 9728)
+- `GET /.well-known/oauth-authorization-server` (RFC 8414)
+- `POST /oauth/register` — dynamic client registration (RFC 7591)
+- `GET /oauth/authorize` — PKCE S256 required; shows the consent screen
+- `POST /oauth/token` — authorization code with PKCE; refresh tokens
+- `POST /oauth/revoke` — revoke a token or a grant
+
+Scopes on the wire are `read:identity`, `read:work`, `read:voice`,
+`read:preferences`, `read:projects`, `propose`. The consent screen lists each in
+plain words with what it allows.
+
+Access token: JWT, EdDSA, lifetime 15 minutes. Claims:
+
+```json
+{
+  "iss": "https://tether.example",
+  "sub": "usr_01",
+  "aud": "https://tether.example/mcp",
+  "client_id": "cli_9f2",
+  "scope": "read:work read:projects",
+  "grant_id": "gnt_5c1",
+  "jti": "tok_aa12",
+  "iat": 1797600000,
+  "exp": 1797600900
+}
+```
+
+Refresh token: opaque, 30 days, rotated on use, bound to `grant_id`. Revocation of a
+grant invalidates every access and refresh token issued under it; the check runs on
+every request, so revocation takes effect on the next call.
+
+Consent sequence:
+
+1. Client registers once (`/oauth/register`), stores its `client_id`.
+2. Client sends the user to `/oauth/authorize` with `scope`, `state`, PKCE challenge.
+3. User sees plain-language scope list, may deselect, approves.
+4. Server redirects with `code`; client exchanges it at `/oauth/token` with the
+   verifier; receives access and refresh tokens.
+5. Every `/mcp` call carries `Authorization: Bearer <access>`; the server verifies
+   signature, expiry, `jti` not revoked, `scope` ⊆ grant.
+6. Revoking in the CLI or UI writes `revoked_at` on the grant; step 5 fails with 401
+   on the next request.
+
+## 6. Errors
+
+MCP tool errors use `isError: true` and a text content that is a JSON object:
+
+```json
+{"code": "invalid_input", "message": "query must be 1 to 200 characters"}
+```
+
+Codes: `invalid_input`, `scope_denied`, `not_found`, `rate_limited`, `internal`.
+Error messages never contain stored content or another user's data. "Nothing
+found" for a search is *not* an error (section 4.1).
+
+## 7. `/bundle` (v0.3)
+
+For voice and realtime clients that cannot run a tool loop: one request at call
+start returns a compact context card.
+
+`GET /bundle?scope=work&max_tokens=400` with Bearer token. Response JSON:
+`{"as_of": "...", "scope": "work", "facts": [{"id","claim","valid_from"}],
+"episodes": [{"id","text","ts","source"}], "note": ""}`. The response never exceeds
+`max_tokens` worth of text; cacheable for 60 seconds.
+
+## 8. Audit record
+
+Every tool call writes one row, whether or not it returned results:
+`{seq, ts, actor, action, scope, query_hash, result_ids, result_count, prev_hash, hash}`.
+`hash` is SHA-256 over the canonical JSON of the row with `prev_hash` prepended.
+Rows are append-only; export with `tether audit --json`. Deletion is recorded as an
+event without content.
+
+## 9. Client configuration
+
+- Claude Code: `claude mcp add tether -- tether mcp`
+- Cursor: `mcp.json` → `{"mcpServers": {"tether": {"command": "tether", "args": ["mcp"]}}}`
+- Codex CLI: `config.toml` → `[mcp_servers.tether]` with `command = "tether"`,
+  `args = ["mcp"]`
+- Hermes: MCP server entry with the same command and args
+
+## 10. Not in this version
+
+OAuth and `/bundle` are v0.3. `remember` and `get_episode` are v0.2. Delegation
+(attenuated tokens an agent may pass on) is defined later, once a client needs it.
