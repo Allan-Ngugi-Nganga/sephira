@@ -36,6 +36,7 @@ consent, an audit log, and a way to revoke it.
 
 - [`docs/problem.md`](docs/problem.md) — who this is for and why now
 - [`docs/design.md`](docs/design.md) — data model, invariants, failure modes
+- [`docs/protocol.md`](docs/protocol.md) — tools, scopes, tokens, errors
 - [`docs/capture-matrix.md`](docs/capture-matrix.md) — how each agent stores its history
 - [`docs/roadmap.md`](docs/roadmap.md) — what v0.1 is and is not
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to help

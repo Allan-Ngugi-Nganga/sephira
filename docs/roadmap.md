@@ -13,7 +13,7 @@ other agent's history.
 - Capture adapter: Claude Code JSONL (with fixtures)
 - Capture adapter: Hermes sessions
 - Tools: `search_memory`, `get_context`
-- Token file auth (one local token; OAuth later)
+- stdio trust: the OS user is the identity, client name recorded in audit (OAuth in v0.3)
 - Audit log written on every read
 - A question answered end to end: "what am I working on?"
 
