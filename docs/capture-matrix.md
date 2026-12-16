@@ -16,7 +16,7 @@ before the adapter is written.
 | Claude Code | `~/.claude/projects/<project>/<session>.jsonl` | JSONL, one message per line, includes tool calls, cwd, session id | 1 | verified |
 | Hermes | local data dir on the host (sessions + memory files) | JSON / markdown | 1 | verified on this machine |
 | Codex CLI | `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (default `~/.codex`) | JSONL | 1 | fixture verified (synthetic) |
-| Cursor | `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` and `workspaceStorage/<hash>/state.vscdb` | SQLite; chat blobs as JSON in keys; schema shifts between versions | 1 | needs fixture |
+| Cursor | `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` and `workspaceStorage/<hash>/state.vscdb` | SQLite; chat blobs as JSON in keys; schema shifts between versions | 1 | fixture verified (synthetic) - schema needs real-file check |
 | Gemini CLI | `~/.gemini/tmp/<project_hash>/chats/` | JSON, project-scoped | 2 | fixture verified (synthetic) |
 | Cline | VS Code globalStorage `saoudrizwan.claude-dev/tasks/<taskId>/` | JSON (`api_conversation_history.json`, `ui_messages.json`) | 2 | fixture verified (synthetic) |
 | Roo Code | VS Code globalStorage `rooveterinaryinc.roo-cline/tasks/<taskId>/` | same layout as Cline | 2 | fixture verified (synthetic) |
