@@ -20,13 +20,15 @@ import (
 	"tether/internal/capture/cursor"
 	"tether/internal/capture/gemini"
 	"tether/internal/capture/hermes"
+	"tether/internal/capture/opencode"
 	"tether/internal/capture/roo"
+	"tether/internal/capture/windsurf"
 	"tether/internal/mcp"
 	"tether/internal/store"
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>]")
+	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>]")
 }
 
 func main() {
@@ -82,16 +84,16 @@ func defaultCheckpointDir() (string, error) {
 func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("capture", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|all")
+	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
 	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/tether)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	switch *source {
-	case "claude-code", "codex", "gemini", "hermes", "cline", "roo", "all":
+	case "claude-code", "codex", "cursor", "gemini", "hermes", "cline", "roo", "windsurf", "opencode", "all":
 	default:
-		return fmt.Errorf("unknown source %q (want claude-code, codex, cursor, gemini, hermes, cline, roo or all)", *source)
+		return fmt.Errorf("unknown source %q (want claude-code, codex, cursor, gemini, hermes, cline, roo, windsurf, opencode or all)", *source)
 	}
 	path := *dbPath
 	if path == "" {
@@ -163,6 +165,20 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 			return fmt.Errorf("capture roo: %w", err)
 		}
 		fmt.Fprintf(out, "roo: %d new episodes\n", n)
+	}
+	if *source == "windsurf" || *source == "all" {
+		n, err := captureWindsurf(ctx, st, dir)
+		if err != nil {
+			return fmt.Errorf("capture windsurf: %w", err)
+		}
+		fmt.Fprintf(out, "windsurf: %d new episodes\n", n)
+	}
+	if *source == "opencode" || *source == "all" {
+		n, err := captureOpenCode(ctx, st, dir)
+		if err != nil {
+			return fmt.Errorf("capture opencode: %w", err)
+		}
+		fmt.Fprintf(out, "opencode: %d new episodes\n", n)
 	}
 	return nil
 }
@@ -325,6 +341,30 @@ func captureRoo(ctx context.Context, st *store.Store, dir string) (int, error) {
 		return 0, err
 	}
 	return importTasks(ctx, st, cp.Import, tasks)
+}
+
+func captureWindsurf(ctx context.Context, st *store.Store, dir string) (int, error) {
+	cp, err := windsurf.OpenCheckpoint(filepath.Join(dir, "windsurf.checkpoint.json"))
+	if err != nil {
+		return 0, err
+	}
+	dbs, err := windsurf.Discover(time.Time{})
+	if err != nil {
+		return 0, err
+	}
+	return importTasks(ctx, st, cp.Import, dbs)
+}
+
+func captureOpenCode(ctx context.Context, st *store.Store, dir string) (int, error) {
+	cp, err := opencode.OpenCheckpoint(filepath.Join(dir, "opencode.checkpoint.json"))
+	if err != nil {
+		return 0, err
+	}
+	dbs, err := opencode.Discover(time.Time{})
+	if err != nil {
+		return 0, err
+	}
+	return importTasks(ctx, st, cp.Import, dbs)
 }
 
 func importTasks(ctx context.Context, st *store.Store, importTask func(string) ([]store.Episode, error), tasks []string) (int, error) {
