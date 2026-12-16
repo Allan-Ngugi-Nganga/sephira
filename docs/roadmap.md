@@ -8,14 +8,14 @@ demonstrable in under a minute.
 Goal: a developer with Claude Code and Hermes sees one memory answer from the
 other agent's history.
 
-- Go module, MCP server over stdio (HTTP in v0.3)
-- SQLite store with migrations: episodes, facts, audit
-- Capture adapter: Claude Code JSONL (with fixtures)
-- Capture adapter: Hermes sessions
-- Tools: `search_memory`
-- stdio trust: the OS user is the identity, client name recorded in audit (OAuth in v0.3)
-- Audit log written on every read
-- A question answered end to end: "what am I working on?"
+- [x] Go module, MCP server over stdio (HTTP in v0.3)
+- [x] SQLite store with migrations: episodes, facts, audit
+- [x] Capture adapter: Claude Code JSONL (with fixtures)
+- [x] Capture adapter: Hermes sessions
+- [x] Tools: `search_memory`
+- [x] stdio trust: the OS user is the identity, client name recorded in audit (OAuth in v0.3)
+- [x] Audit log written on every read
+- [x] A question answered end to end: "what am I working on?"
 
 Not in v0.1: OAuth, hosted mode, write-back, embeddings (keyword search first).
 
