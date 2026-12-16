@@ -21,7 +21,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|hermes|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path]")
+	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|hermes|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>]")
 }
 
 func main() {
@@ -38,6 +38,8 @@ func main() {
 		err = runCapture(ctx, os.Args[2:], os.Stdout)
 	case "audit":
 		err = runAudit(ctx, os.Args[2:], os.Stdout)
+	case "review":
+		err = runReview(ctx, os.Args[2:], os.Stdout)
 	default:
 		usage()
 		os.Exit(2)

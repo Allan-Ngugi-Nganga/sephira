@@ -198,6 +198,28 @@ var migrations = [][]string{
 		)`,
 		`CREATE INDEX IF NOT EXISTS audit_seq_idx ON audit(seq)`,
 	},
+	{ // v3: derived facts and pending proposals
+		`CREATE TABLE IF NOT EXISTS facts (
+			id TEXT PRIMARY KEY,
+			claim TEXT NOT NULL,
+			scope TEXT NOT NULL,
+			source_episode_id TEXT NOT NULL,
+			valid_from TEXT NOT NULL,
+			superseded_by TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'superseded', 'rejected'))
+		)`,
+		`CREATE INDEX IF NOT EXISTS facts_scope_status_idx ON facts(scope, status, valid_from DESC)`,
+		`CREATE TABLE IF NOT EXISTS proposals (
+			id TEXT PRIMARY KEY,
+			claim TEXT NOT NULL,
+			scope TEXT NOT NULL,
+			source_episode_id TEXT NOT NULL,
+			status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'rejected')),
+			created_at TEXT NOT NULL,
+			expires_at TEXT NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS proposals_status_idx ON proposals(status, created_at DESC)`,
+	},
 }
 
 func formatTS(t time.Time) string {
