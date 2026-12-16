@@ -1,0 +1,3 @@
+{"type":"user","sessionId":"sess-1","cwd":"/tmp/demo","timestamp":"2026-01-02T03:04:05Z","message":{"role":"user","content":"How do I exit vim?"}}
+{"type":"assistant","sessionId":"sess-1","cwd":"/tmp/demo","timestamp":"2026-01-02T03:04:07Z","message":{"role":"assistant","content":[{"type":"text","text":"Press Esc, then type :q! and hit Enter."},{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"ls -la","description":"list files"}}]}}
+{"type":"file-history-snapshot","messageId":"m1","timestamp":"2026-01-02T03:04:08Z","snapshot":{}}
