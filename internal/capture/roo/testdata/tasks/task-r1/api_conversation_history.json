@@ -1,0 +1,20 @@
+[
+  {
+    "role": "user",
+    "content": "Explain this file.",
+    "timestamp": "2026-02-02T11:00:00Z",
+    "workspace": "/tmp/roo-demo"
+  },
+  {
+    "role": "assistant",
+    "content": [
+      {"type": "text", "text": "It parses task history."},
+      {"type": "text", "text": "Entries are normalised."}
+    ],
+    "ts": "2026-02-02T11:00:09Z"
+  },
+  {
+    "role": "assistant",
+    "content": "Done."
+  }
+]

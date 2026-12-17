@@ -1,0 +1,4 @@
+[
+  {"role": "user", "content": "Array form user message"},
+  {"role": "model", "content": "Array form model reply"}
+]

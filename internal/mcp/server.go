@@ -62,6 +62,14 @@ func NewServer(st *store.Store) *mcp.Server {
 		Name:        "search_memory",
 		Description: toolDescription,
 	}, s.handleSearch)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "get_context",
+		Description: "Return active facts for a scope within a token budget.",
+	}, s.handleGetContext)
+	mcp.AddTool(srv, &mcp.Tool{
+		Name:        "remember",
+		Description: "Propose a fact from a source episode for the user to review.",
+	}, s.handleRemember)
 	return srv
 }
 

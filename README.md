@@ -1,45 +1,99 @@
 # tether
 
-**Working name.** Memory that belongs to you, not to whichever AI app you are in.
+**Memory that belongs to you, not to whichever AI app you are in.**
 
-> Status: design phase. No code yet. The groundwork lives in [`docs/`](docs/).
+Every coding agent starts by not knowing you. You re-explain your stack, your
+decisions, the brief you gave the other agent this morning, and what each one
+learns stays locked inside it. tether captures the conversations that Claude Code,
+Cursor, Codex, Hermes and the rest already write to disk, keeps them in one local
+store, and hands any MCP client a scoped slice of it, with an audit trail and a way
+to revoke.
 
-## The problem
+Status: **working prototype.** Capture, search, facts, audit and the MCP server run
+end to end. See [What works today](#what-works-today) for what is real and what is
+still fixture-only.
 
-Every AI tool starts by not knowing you. You re-explain yourself to each one, and
-what it learns about you stays locked inside that vendor. Today a developer uses
-Claude Code, Cursor, Codex, Gemini CLI and more — and none of them knows what the
-others were told.
+## Try it in a minute
 
-## What this is
+```sh
+make build                                       # static binary, no CGO, -> bin/tether
+bin/tether capture -source all -db ./tether.db   # import what is on this machine
+```
 
-A small local service that captures your AI conversations, derives a versioned
-memory from them, and hands each agent exactly the slice it needs — with your
-consent, an audit log, and a way to revoke it.
+Connect it to any MCP client. Claude Code:
 
-- *Capture*: adapters that read what coding agents already store on disk.
-- *Memory*: raw episodes (immutable) plus derived facts (versioned, sourced).
-- *Access*: MCP tools over OAuth, scopes per agent, tokens that expire and can be
-  revoked.
-- *Control*: every read logged; agents propose facts, you approve them.
+```sh
+claude mcp add tether -e TETHER_DB=$PWD/tether.db -- $PWD/bin/tether mcp
+```
 
-## Principles
+Cursor (`mcp.json`):
 
-1. User-owned. Your context is yours, exportable and deletable.
-2. Local-first. Capture and storage happen on your machine by default.
-3. Scoped. An agent sees the smallest slice that answers its question.
-4. Auditable. Every read is recorded.
-5. Revocable. One tap, the agent goes blind.
-6. Facts need sources. No fact exists without the episode it came from.
+```json
+{"mcpServers": {"tether": {"command": "/abs/path/bin/tether", "args": ["mcp"],
+                            "env": {"TETHER_DB": "/abs/path/tether.db"}}}}
+```
+
+Then, in a fresh chat with no prior context, ask: *"what am I working on?"* The
+agent calls `search_memory` and answers from what you said in another agent.
+
+A real run from this machine (Hermes history):
+
+```
+$ bin/tether capture -source hermes -db ./tether.db
+hermes: 6456 new episodes
+$ bin/tether capture -source hermes -db ./tether.db
+hermes: 0 new episodes
+```
+
+## What it does
+
+- *Capture* reads the session files agents already write (JSONL, SQLite). Nothing
+  is scraped and nothing leaves the machine.
+- *Remember*: raw episodes are append-only; facts are derived, versioned and linked
+  to the episode they came from. Agents propose facts; only you accept them.
+- *Serve*: an MCP server over stdio with `search_memory`, `get_context` and
+  `remember`, with an audit row for every call.
+- *Control*: `tether review` lists pending proposals and accepts or rejects them;
+  `tether audit -json` shows every read.
+
+## What works today
+
+| Part | State |
+| --- | --- |
+| SQLite store, FTS5 search, migrations | working |
+| MCP stdio server: `search_memory` | working, tested end to end |
+| `get_context`, `remember` (proposals) | working, tested |
+| Audit table, SHA-256 hash chain | working; every search, get_context and remember writes a row |
+| `tether capture`, `tether audit`, `tether review` | working |
+| Hermes adapter | verified on real data: 6,456 episodes from `state.db` |
+| Claude Code adapter | verified on real message files from the `claude-code-log` corpus |
+| Codex, Gemini CLI, Cline, Roo Code, Cursor, Windsurf, OpenCode | synthetic fixtures only; real-file verification pending |
+| Scope filtering | accepted but not enforced yet (episodes have no scope column) |
+| Embeddings / semantic search | not yet: FTS5 keyword search only |
+
+## Commands
+
+```
+tether mcp
+tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
+               [-db path] [-checkpoint-dir dir]
+tether audit [-json] [-db path]
+tether review [-db path] [accept <id> | reject <id>]
+```
+
+Defaults: database `~/.local/share/tether/tether.db` (or `TETHER_DB`), checkpoints in
+`~/.local/share/tether/`. Adapter paths can be overridden with `TETHER_CLAUDE_DIR`,
+`TETHER_CODEX_DIR`, `TETHER_GEMINI_DIR`, `TETHER_CURSOR_DIR`, `TETHER_WINDSURF_DIR`,
+`TETHER_HERMES_DB`, `TETHER_OPENCODE_DB`, `TETHER_CLINE_DIR`, `TETHER_ROO_DIR`.
 
 ## Docs
 
-- [`docs/problem.md`](docs/problem.md) — who this is for and why now
-- [`docs/design.md`](docs/design.md) — data model, invariants, failure modes
+- [`docs/problem.md`](docs/problem.md) — the problem and non-goals
+- [`docs/design.md`](docs/design.md) — data model, invariants, failure modes, ADRs
 - [`docs/protocol.md`](docs/protocol.md) — tools, scopes, tokens, errors
-- [`docs/capture-matrix.md`](docs/capture-matrix.md) — how each agent stores its history
-- [`docs/roadmap.md`](docs/roadmap.md) — what v0.1 is and is not
-- [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to help
+- [`docs/capture-matrix.md`](docs/capture-matrix.md) — where each agent stores history
+- [`docs/roadmap.md`](docs/roadmap.md) — v0.1 to v0.3
+- [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to work here
 
 ## Licence
 
