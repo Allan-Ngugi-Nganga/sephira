@@ -23,6 +23,14 @@ make build                                       # static binary, no CGO, -> bin
 bin/tether capture -source all -db ./tether.db   # import what is on this machine
 ```
 
+Prebuilt binaries for Linux, macOS and Windows are on the
+[Releases](https://github.com/Allan-Ngugi-Nganga/tether/releases) page. They are
+unsigned, so on macOS clear the quarantine flag once after downloading:
+
+```sh
+xattr -d com.apple.quarantine ./tether
+```
+
 Connect it to any MCP client. Claude Code:
 
 ```sh
