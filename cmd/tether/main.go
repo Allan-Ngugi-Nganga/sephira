@@ -28,7 +28,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>]")
+	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>] | tether search [-db path] [-limit n] [-json] <query>")
 }
 
 func main() {
@@ -47,6 +47,8 @@ func main() {
 		err = runAudit(ctx, os.Args[2:], os.Stdout)
 	case "review":
 		err = runReview(ctx, os.Args[2:], os.Stdout)
+	case "search":
+		err = runSearch(ctx, os.Args[2:], os.Stdout)
 	default:
 		usage()
 		os.Exit(2)

@@ -90,6 +90,7 @@ tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsur
                [-db path] [-checkpoint-dir dir]
 tether audit [-json] [-db path]
 tether review [-db path] [accept <id> | reject <id>]
+tether search [-db path] [-limit n] [-json] <query>
 ```
 
 Defaults: database `~/.local/share/tether/tether.db` (or `TETHER_DB`), checkpoints in
