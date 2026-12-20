@@ -50,6 +50,22 @@ func DefaultDB() (string, error) {
 	return db, nil
 }
 
+// Detect reports where OpenCode keeps its database and whether it exists.
+func Detect() (path string, exists bool, err error) {
+	path, err = DefaultDB()
+	if err != nil {
+		return "", false, err
+	}
+	info, statErr := os.Stat(path)
+	if statErr != nil {
+		if errors.Is(statErr, os.ErrNotExist) {
+			return path, false, nil
+		}
+		return path, false, fmt.Errorf("stat opencode db: %w", statErr)
+	}
+	return path, !info.IsDir(), nil
+}
+
 func candidates() ([]string, error) {
 	p, err := DefaultDB()
 	if err != nil {
