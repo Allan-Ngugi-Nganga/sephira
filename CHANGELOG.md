@@ -7,9 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
 ### Added
 
 - `tether search` CLI subcommand with `-limit`, `-json` and an audit row per search.
+- README notes for prebuilt Releases binaries and the macOS quarantine step.
 
 ## [0.2.0] - 2026-12-16
 
