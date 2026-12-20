@@ -55,6 +55,12 @@ func (s *Server) HandleGetEpisode(ctx context.Context, in GetEpisodeInput) (GetE
 		}
 		return GetEpisodeOutput{}, fmt.Errorf("get episode: %w", err)
 	}
+	if !s.granted()[ep.Scope] {
+		if aerr := s.auditEpisodeRead(ctx, id, nil); aerr != nil {
+			return GetEpisodeOutput{}, aerr
+		}
+		return out, scopeDenied(ep.Scope)
+	}
 	out = GetEpisodeOutput{
 		ID:             ep.ID,
 		Source:         ep.Source,

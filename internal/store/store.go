@@ -33,6 +33,7 @@ type Episode struct {
 	Text           string    `json:"text"`
 	ConversationID string    `json:"conversation_id"`
 	Project        string    `json:"project"`
+	Scope          string    `json:"scope"`
 }
 
 // Commit is a git commit linked to one or more episodes.
@@ -52,6 +53,7 @@ type Hit struct {
 	Source    string  `json:"source"`
 	Role      string  `json:"role"`
 	TS        string  `json:"ts"`
+	Scope     string  `json:"scope"`
 	Score     float64 `json:"score"`
 }
 
@@ -275,6 +277,10 @@ var migrations = [][]string{
 		)`,
 		`CREATE INDEX IF NOT EXISTS episode_commits_episode_idx ON episode_commits(episode_id)`,
 	},
+	{ // v7: episode scopes
+		`ALTER TABLE episodes ADD COLUMN scope TEXT NOT NULL DEFAULT 'work'`,
+		`CREATE INDEX IF NOT EXISTS episodes_scope_idx ON episodes(scope)`,
+	},
 }
 
 func formatTS(t time.Time) string {
@@ -316,13 +322,17 @@ func (s *Store) AddEpisode(ctx context.Context, e Episode) (Episode, error) {
 		e.TS = time.Now().UTC()
 	}
 	e.TS = e.TS.UTC()
+	e.Scope = strings.TrimSpace(e.Scope)
+	if e.Scope == "" {
+		e.Scope = "work"
+	}
 	if e.ID == "" {
 		e.ID = episodeID(e)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT OR IGNORE INTO episodes(id, source, role, ts, text, conversation_id, project)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		e.ID, e.Source, e.Role, formatTS(e.TS), e.Text, e.ConversationID, e.Project)
+		`INSERT OR IGNORE INTO episodes(id, source, role, ts, text, conversation_id, project, scope)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		e.ID, e.Source, e.Role, formatTS(e.TS), e.Text, e.ConversationID, e.Project, e.Scope)
 	if err != nil {
 		return Episode{}, fmt.Errorf("insert episode: %w", err)
 	}
@@ -334,8 +344,8 @@ func (s *Store) GetEpisode(ctx context.Context, id string) (Episode, error) {
 	var e Episode
 	var ts string
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, source, role, ts, text, conversation_id, project FROM episodes WHERE id = ?`, id).
-		Scan(&e.ID, &e.Source, &e.Role, &ts, &e.Text, &e.ConversationID, &e.Project)
+		`SELECT id, source, role, ts, text, conversation_id, project, scope FROM episodes WHERE id = ?`, id).
+		Scan(&e.ID, &e.Source, &e.Role, &ts, &e.Text, &e.ConversationID, &e.Project, &e.Scope)
 	if err != nil {
 		return Episode{}, err
 	}
@@ -378,7 +388,7 @@ func (s *Store) ListProjects(ctx context.Context, since time.Time) ([]string, er
 // EpisodesByProject returns episodes for project with ts >= since, oldest
 // first. A zero since includes all episodes.
 func (s *Store) EpisodesByProject(ctx context.Context, project string, since time.Time) ([]Episode, error) {
-	query := `SELECT id, source, role, ts, text, conversation_id, project FROM episodes WHERE project = ?`
+	query := `SELECT id, source, role, ts, text, conversation_id, project, scope FROM episodes WHERE project = ?`
 	args := []any{project}
 	if !since.IsZero() {
 		query += ` AND ts >= ?`
@@ -394,7 +404,7 @@ func (s *Store) EpisodesByProject(ctx context.Context, project string, since tim
 	for rows.Next() {
 		var e Episode
 		var ts string
-		if err := rows.Scan(&e.ID, &e.Source, &e.Role, &ts, &e.Text, &e.ConversationID, &e.Project); err != nil {
+		if err := rows.Scan(&e.ID, &e.Source, &e.Role, &ts, &e.Text, &e.ConversationID, &e.Project, &e.Scope); err != nil {
 			return nil, fmt.Errorf("scan episode: %w", err)
 		}
 		e.TS, err = parseTS(ts)
@@ -462,28 +472,63 @@ func (s *Store) CommitsForEpisode(ctx context.Context, episodeID string) ([]Comm
 	return out, nil
 }
 
+// scopeClause builds an "AND <col> IN (?,...)" filter for the given scopes.
+// An empty scope list yields no clause and no filter.
+func scopeClause(col string, scopes []string) (string, []any) {
+	seen := map[string]bool{}
+	clean := make([]string, 0, len(scopes))
+	for _, sc := range scopes {
+		sc = strings.TrimSpace(sc)
+		if sc == "" || seen[sc] {
+			continue
+		}
+		seen[sc] = true
+		clean = append(clean, sc)
+	}
+	if len(clean) == 0 {
+		return "", nil
+	}
+	var sb strings.Builder
+	sb.WriteString(` AND `)
+	sb.WriteString(col)
+	sb.WriteString(` IN (`)
+	for i := range clean {
+		if i > 0 {
+			sb.WriteString(`,`)
+		}
+		sb.WriteString(`?`)
+	}
+	sb.WriteString(`)`)
+	args := make([]any, 0, len(clean))
+	for _, sc := range clean {
+		args = append(args, sc)
+	}
+	return sb.String(), args
+}
+
 // Search runs a full-text search. limit is clamped to 1..20. since and until
-// bound ts inclusively when non-zero. A query with no tokens returns no hits
-// and no error. The boolean reports whether limit cut the result set.
-func (s *Store) Search(ctx context.Context, query string, limit int, since, until time.Time) ([]Hit, bool, error) {
+// bound ts inclusively when non-zero. scopes filters episodes by scope; nil or
+// empty means no filter. A query with no tokens returns no hits and no error.
+// The boolean reports whether limit cut the result set.
+func (s *Store) Search(ctx context.Context, query string, limit int, since, until time.Time, scopes []string) ([]Hit, bool, error) {
 	if limit <= 0 {
 		limit = 5
 	}
 	if limit > 20 {
 		limit = 20
 	}
-	return s.searchN(ctx, query, limit, since, until)
+	return s.searchN(ctx, query, limit, since, until, scopes)
 }
 
 // searchN runs the FTS query with an explicit limit (no 1..20 clamp) for
 // internal legs such as hybrid retrieval.
-func (s *Store) searchN(ctx context.Context, query string, limit int, since, until time.Time) ([]Hit, bool, error) {
+func (s *Store) searchN(ctx context.Context, query string, limit int, since, until time.Time, scopes []string) ([]Hit, bool, error) {
 	match := BuildFTSQuery(query)
 	if match == "" {
 		return []Hit{}, false, nil
 	}
 	var sb strings.Builder
-	sb.WriteString(`SELECT e.id, e.text, e.source, e.role, e.ts, bm25(episodes_fts) AS rank
+	sb.WriteString(`SELECT e.id, e.text, e.source, e.role, e.ts, e.scope, bm25(episodes_fts) AS rank
 		FROM episodes_fts JOIN episodes e ON e.rowid = episodes_fts.rowid
 		WHERE episodes_fts MATCH ?`)
 	args := []any{match}
@@ -494,6 +539,10 @@ func (s *Store) searchN(ctx context.Context, query string, limit int, since, unt
 	if !until.IsZero() {
 		sb.WriteString(` AND e.ts <= ?`)
 		args = append(args, formatTS(until))
+	}
+	if clause, sargs := scopeClause("e.scope", scopes); clause != "" {
+		sb.WriteString(clause)
+		args = append(args, sargs...)
 	}
 	sb.WriteString(` ORDER BY rank LIMIT ?`)
 	args = append(args, limit+1)
@@ -513,7 +562,7 @@ func (s *Store) searchN(ctx context.Context, query string, limit int, since, unt
 		}
 		var h Hit
 		var raw float64
-		if err := rows.Scan(&h.EpisodeID, &h.Text, &h.Source, &h.Role, &h.TS, &raw); err != nil {
+		if err := rows.Scan(&h.EpisodeID, &h.Text, &h.Source, &h.Role, &h.TS, &h.Scope, &raw); err != nil {
 			return nil, false, fmt.Errorf("scan hit: %w", err)
 		}
 		// bm25 is lower-is-better and typically negative; map it into (0, 1].

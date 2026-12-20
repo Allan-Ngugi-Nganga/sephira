@@ -58,7 +58,7 @@ func searchAndPrint(ctx context.Context, st *store.Store, query string, limit in
 	if n := utf8.RuneCountInString(query); n < 1 || n > searchMaxQueryRunes {
 		return fmt.Errorf("query must be between 1 and %d characters", searchMaxQueryRunes)
 	}
-	hits, _, err := st.Search(ctx, query, limit, time.Time{}, time.Time{})
+	hits, _, err := st.Search(ctx, query, limit, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		return err
 	}

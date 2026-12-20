@@ -72,7 +72,7 @@ func TestSearchFindsSeededEpisode(t *testing.T) {
 	if err != nil {
 		t.Fatalf("add: %v", err)
 	}
-	hits, truncated, err := st.Search(ctx, "retention dashboard", 5, time.Time{}, time.Time{})
+	hits, truncated, err := st.Search(ctx, "retention dashboard", 5, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -86,17 +86,17 @@ func TestSearchFindsSeededEpisode(t *testing.T) {
 		t.Fatalf("score out of range: %v", hits[0].Score)
 	}
 	// Time bounds exclude the episode.
-	if hits, _, err = st.Search(ctx, "retention", 5, ts.Add(time.Hour), time.Time{}); err != nil || len(hits) != 0 {
+	if hits, _, err = st.Search(ctx, "retention", 5, ts.Add(time.Hour), time.Time{}, nil); err != nil || len(hits) != 0 {
 		t.Fatalf("since filter: hits=%d err=%v", len(hits), err)
 	}
-	if hits, _, err = st.Search(ctx, "retention", 5, time.Time{}, ts.Add(-time.Hour)); err != nil || len(hits) != 0 {
+	if hits, _, err = st.Search(ctx, "retention", 5, time.Time{}, ts.Add(-time.Hour), nil); err != nil || len(hits) != 0 {
 		t.Fatalf("until filter: hits=%d err=%v", len(hits), err)
 	}
 }
 
 func TestSearchNoMatchReturnsEmpty(t *testing.T) {
 	st := openTestStore(t)
-	hits, truncated, err := st.Search(context.Background(), "nonexistent term", 5, time.Time{}, time.Time{})
+	hits, truncated, err := st.Search(context.Background(), "nonexistent term", 5, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
@@ -116,7 +116,7 @@ func TestSearchTruncated(t *testing.T) {
 			t.Fatalf("add: %v", err)
 		}
 	}
-	hits, truncated, err := st.Search(ctx, "keyword", 2, time.Time{}, time.Time{})
+	hits, truncated, err := st.Search(ctx, "keyword", 2, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}

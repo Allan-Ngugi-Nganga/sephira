@@ -40,6 +40,10 @@ func internalError() error {
 	return &ToolError{Code: "internal", Message: "internal error"}
 }
 
+func scopeDenied(scope string) error {
+	return &ToolError{Code: "scope_denied", Message: fmt.Sprintf("scope %q is not granted", scope)}
+}
+
 func validScope(scope string) bool {
 	switch scope {
 	case "identity", "work", "voice", "preferences", "projects":
@@ -104,6 +108,9 @@ func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetC
 	}
 	if !validScope(scope) {
 		return out, invalidInput("scope must be one of identity, work, voice, preferences, projects")
+	}
+	if !s.granted()[scope] {
+		return out, scopeDenied(scope)
 	}
 	budget := in.BudgetTokens
 	if budget <= 0 {
@@ -208,6 +215,9 @@ type RememberOutput struct {
 // HandleRemember is the in-process entry point behind remember.
 func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (RememberOutput, error) {
 	out := RememberOutput{}
+	if !s.granted()["propose"] {
+		return out, scopeDenied("propose")
+	}
 	claim := strings.TrimSpace(in.Claim)
 	n := utf8.RuneCountInString(claim)
 	if n < minClaimRunes || n > maxClaimRunes {
