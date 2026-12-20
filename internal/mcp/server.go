@@ -83,6 +83,22 @@ func (s *Server) granted() map[string]bool {
 	return g
 }
 
+// auditDenied records a refused call in the audit chain: the requested scope
+// and query hash are kept, never contents, and no result ids.
+func (s *Server) auditDenied(ctx context.Context, action, scope, queryHash string) error {
+	if err := s.store.AppendAudit(ctx, store.AuditEntry{
+		Actor:       "stdio",
+		Action:      action,
+		Scope:       scope,
+		QueryHash:   queryHash,
+		ResultIDs:   []string{},
+		ResultCount: 0,
+	}); err != nil {
+		return fmt.Errorf("audit %s: %w", action, err)
+	}
+	return nil
+}
+
 // effectiveScopes validates requested scopes against the grant. An empty
 // request defaults to the granted read scopes in canonical order.
 func (s *Server) effectiveScopes(requested []string) ([]string, error) {
@@ -111,7 +127,7 @@ func (s *Server) effectiveScopes(requested []string) ([]string, error) {
 // retrieval is enabled when SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL are set.
 func NewServer(st *store.Store) *mcp.Server {
 	s := &Server{store: st, embedder: embed.FromEnv()}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.7.0"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.8.0"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
@@ -157,8 +173,13 @@ func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput
 	if !since.IsZero() && !until.IsZero() && until.Before(since) {
 		return out, errors.New("until must not be before since")
 	}
+	qsum := sha256.Sum256([]byte(in.Query))
+	queryHash := hex.EncodeToString(qsum[:])
 	scopes, err := s.effectiveScopes(in.Scopes)
 	if err != nil {
+		if aerr := s.auditDenied(ctx, "search_denied", strings.Join(in.Scopes, " "), queryHash); aerr != nil {
+			return out, aerr
+		}
 		return out, err
 	}
 	var hits []store.Hit
@@ -207,12 +228,11 @@ func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput
 	for _, m := range out.Matches {
 		resultIDs = append(resultIDs, m.EpisodeID)
 	}
-	qsum := sha256.Sum256([]byte(in.Query))
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
 		Actor:       "stdio",
 		Action:      "search",
 		Scope:       strings.Join(scopes, " "),
-		QueryHash:   hex.EncodeToString(qsum[:]),
+		QueryHash:   queryHash,
 		ResultIDs:   resultIDs,
 		ResultCount: len(resultIDs),
 	}); err != nil {

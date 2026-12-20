@@ -105,10 +105,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	fs.SetOutput(io.Discard)
 	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all")
 	scopeDefault := strings.TrimSpace(os.Getenv("SEPHIRA_SCOPE"))
-	if scopeDefault == "" {
-		scopeDefault = "work"
-	}
-	scope := fs.String("scope", scopeDefault, "episode scope: identity|work|voice|preferences|projects (default SEPHIRA_SCOPE else work)")
+	scope := fs.String("scope", scopeDefault, "episode scope: identity|work|voice|preferences|projects (default: new episodes get work, existing episodes keep their scope)")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
 	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/sephira)")
 	if err := fs.Parse(args); err != nil {
@@ -120,7 +117,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("unknown source %q (want claude-code, codex, cursor, gemini, hermes, cline, roo, windsurf, opencode or all)", *source)
 	}
 	captureScope := strings.TrimSpace(*scope)
-	if !validCaptureScope(captureScope) {
+	if captureScope != "" && !validCaptureScope(captureScope) {
 		return fmt.Errorf("unknown scope %q (want identity, work, voice, preferences or projects)", *scope)
 	}
 	path := *dbPath
@@ -144,7 +141,11 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("open store: %w", err)
 	}
 	defer st.Close()
-	fmt.Fprintf(out, "scope: %s\n", captureScope)
+	if captureScope == "" {
+		fmt.Fprintln(out, "scope: work for new episodes; existing episodes keep their scope")
+	} else {
+		fmt.Fprintf(out, "scope: %s\n", captureScope)
+	}
 
 	sources := []struct {
 		name string

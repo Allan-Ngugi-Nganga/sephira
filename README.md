@@ -80,8 +80,8 @@ hermes: 0 new episodes
 | Claude Code adapter | verified on real message files from the `claude-code-log` corpus |
 | Gemini CLI | verified on a real chat file from a Gemini CLI fork (model-named message types) |
 | Codex, Cline, Roo Code, Cursor, Windsurf, OpenCode | synthetic fixtures only; real-file verification pending |
-| Scope enforcement | episodes carry a `scope` (`sephira capture -scope`, default `work`); the MCP server's granted scopes come from `SEPHIRA_SCOPES` (unset grants all five + `propose`); results are filtered and out-of-scope calls fail with `scope_denied` |
-| Secret redaction | always on: keys, tokens, JWTs, bearer and URL credentials, `password=`-style pairs become `[REDACTED:<kind>]` before hashing, storing and FTS indexing; rows captured before v0.7.0 are not rewritten |
+| Scope enforcement | episodes carry a `scope` (`sephira capture -scope`; new episodes default to `work`, existing ones keep their scope unless re-tagged explicitly); the MCP server's granted scopes come from `SEPHIRA_SCOPES` (unset grants all five + `propose`); results are filtered, out-of-scope calls fail with `scope_denied`, and refusals are audited as `*_denied` |
+| Secret redaction | always on: keys, tokens, JWTs, bearer and URL credentials, `password=`-style pairs become `[REDACTED:<kind>]` before hashing, storing and FTS indexing; rows captured before redaction existed are scrubbed once on first open (ids kept, stale embeddings dropped for `sephira index`, fact/proposal claims and quotes included) |
 | Hybrid search | FTS5 BM25 plus embeddings fused with RRF when `SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` point at an OpenAI-compatible endpoint; keyword-only otherwise |
 | Fact integrity | keyed facts carry immutable `fact_revisions`; a stale `expected_revision` is refused with error code `conflict`; `evidence_quote` is checked on read and stale/unverifiable facts are hidden from `get_context` |
 | Commit links | `sephira link` (also run after capture) links git commits within 2 minutes before to 20 minutes after an episode; `get_episode` returns them |

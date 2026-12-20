@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+### Added
+
+- One-time redaction scrub on first open of an upgraded database: pre-redaction episodes,
+  fact claims, fact revisions, proposal claims and evidence quotes are rewritten in place
+  (episode ids kept); embeddings of changed episodes are dropped so `sephira index` refreshes
+  them.
+- Explicit `sephira capture -scope` (or `SEPHIRA_SCOPE`) re-tags an episode already captured
+  under another scope; an unspecified scope keeps the existing one.
+- Refused MCP calls are audited: `search_denied`, `read_denied`, `propose_denied` (no result
+  ids, requested scope and query hash kept).
+- `remember` now requires the claim's scope and the source episode's scope to be granted
+  read scopes, and rejects requests targeting or citing outside them with `scope_denied`.
+
+### Changed
+
+- Bare all-letter values are redacted for unambiguous secret keys (`password`, `api_key`,
+  `secret`, `client_secret`, `access_token`, `refresh_token`, `auth_token`); generic `token`
+  still needs a digit or punctuation to avoid redacting identifiers.
+- `get_episode` scope denial audit action is now `read_denied` (was `read` with no results).
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
