@@ -1,5 +1,5 @@
 // Package claudecode captures conversations stored by Claude Code as JSONL
-// session files under ~/.claude/projects (override with TETHER_CLAUDE_DIR).
+// session files under ~/.claude/projects (override with SEPHIRA_CLAUDE_DIR).
 package claudecode
 
 import (
@@ -16,7 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const (
@@ -26,10 +26,10 @@ const (
 	maxSummaryRunes = 500
 )
 
-// DefaultDir returns the Claude Code projects directory: TETHER_CLAUDE_DIR if
+// DefaultDir returns the Claude Code projects directory: SEPHIRA_CLAUDE_DIR if
 // set, otherwise ~/.claude/projects.
 func DefaultDir() (string, error) {
-	if p := os.Getenv("TETHER_CLAUDE_DIR"); p != "" {
+	if p := os.Getenv("SEPHIRA_CLAUDE_DIR"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()

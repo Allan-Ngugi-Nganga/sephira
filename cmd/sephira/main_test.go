@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func setupFixtures(t *testing.T) (claudeDir, hermesDB string) {
@@ -46,9 +46,9 @@ func setupFixtures(t *testing.T) (claudeDir, hermesDB string) {
 
 func TestCaptureCLIIdempotent(t *testing.T) {
 	claudeDir, hermesDB := setupFixtures(t)
-	t.Setenv("TETHER_CLAUDE_DIR", claudeDir)
-	t.Setenv("TETHER_HERMES_DB", hermesDB)
-	dbPath := filepath.Join(t.TempDir(), "tether.db")
+	t.Setenv("SEPHIRA_CLAUDE_DIR", claudeDir)
+	t.Setenv("SEPHIRA_HERMES_DB", hermesDB)
+	dbPath := filepath.Join(t.TempDir(), "sephira.db")
 	cpDir := t.TempDir()
 	ctx := context.Background()
 
@@ -103,7 +103,7 @@ func TestCaptureCLIIdempotent(t *testing.T) {
 }
 
 func TestAuditCLIJSON(t *testing.T) {
-	dbPath := filepath.Join(t.TempDir(), "tether.db")
+	dbPath := filepath.Join(t.TempDir(), "sephira.db")
 	ctx := context.Background()
 	st, err := store.Open(ctx, dbPath)
 	if err != nil {

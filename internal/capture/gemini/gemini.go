@@ -1,5 +1,5 @@
 // Package gemini captures conversations stored by the Gemini CLI under
-// ~/.gemini/tmp/<project_hash>/chats/*.json (override with TETHER_GEMINI_DIR).
+// ~/.gemini/tmp/<project_hash>/chats/*.json (override with SEPHIRA_GEMINI_DIR).
 package gemini
 
 import (
@@ -13,16 +13,16 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 // Source is the episode source tag for this adapter.
 const Source = "gemini"
 
-// DefaultDir returns the Gemini CLI home directory: TETHER_GEMINI_DIR if set,
+// DefaultDir returns the Gemini CLI home directory: SEPHIRA_GEMINI_DIR if set,
 // otherwise ~/.gemini.
 func DefaultDir() (string, error) {
-	if p := os.Getenv("TETHER_GEMINI_DIR"); p != "" {
+	if p := os.Getenv("SEPHIRA_GEMINI_DIR"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()
@@ -196,8 +196,13 @@ func normalizeRole(s string) string {
 		return "user"
 	case "model", "assistant", "gemini":
 		return "assistant"
-	default:
+	case "", "info", "error", "warning", "system", "tool", "tool_result":
 		return ""
+	default:
+		// Gemini CLI forks that serve other models tag assistant messages with
+		// the model name (for example "qwen"); treat any other non-empty type
+		// as an assistant turn rather than dropping it.
+		return "assistant"
 	}
 }
 

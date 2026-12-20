@@ -1,4 +1,4 @@
-// Command tether is the local-first memory service entry point.
+// Command sephira is the local-first memory service entry point.
 package main
 
 import (
@@ -14,21 +14,22 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"tether/internal/capture/claudecode"
-	"tether/internal/capture/cline"
-	"tether/internal/capture/codex"
-	"tether/internal/capture/cursor"
-	"tether/internal/capture/gemini"
-	"tether/internal/capture/hermes"
-	"tether/internal/capture/opencode"
-	"tether/internal/capture/roo"
-	"tether/internal/capture/windsurf"
-	"tether/internal/mcp"
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/claudecode"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/cline"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/codex"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/cursor"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/gemini"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/hermes"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/opencode"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/roo"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/windsurf"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/gitlink"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/mcp"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
 }
 
 func main() {
@@ -47,6 +48,14 @@ func main() {
 		err = runAudit(ctx, os.Args[2:], os.Stdout)
 	case "review":
 		err = runReview(ctx, os.Args[2:], os.Stdout)
+	case "search":
+		err = runSearch(ctx, os.Args[2:], os.Stdout)
+	case "index":
+		err = runIndex(ctx, os.Args[2:], os.Stdout)
+	case "link":
+		err = runLink(ctx, os.Args[2:], os.Stdout)
+	case "doctor":
+		err = runDoctor(os.Args[2:], os.Stdout)
 	default:
 		usage()
 		os.Exit(2)
@@ -78,7 +87,7 @@ func defaultCheckpointDir() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("home dir: %w", err)
 	}
-	return filepath.Join(home, ".local", "share", "tether"), nil
+	return filepath.Join(home, ".local", "share", "sephira"), nil
 }
 
 func runCapture(ctx context.Context, args []string, out io.Writer) error {
@@ -86,7 +95,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	fs.SetOutput(io.Discard)
 	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
-	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/tether)")
+	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/sephira)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -117,69 +126,82 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer st.Close()
 
-	if *source == "claude-code" || *source == "all" {
-		n, err := captureClaudeCode(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture claude-code: %w", err)
-		}
-		fmt.Fprintf(out, "claude-code: %d new episodes\n", n)
+	sources := []struct {
+		name string
+		run  func(context.Context, *store.Store, string) (int, error)
+	}{
+		{"claude-code", captureClaudeCode},
+		{"codex", captureCodex},
+		{"cursor", captureCursor},
+		{"gemini", captureGemini},
+		{"hermes", captureHermes},
+		{"cline", captureCline},
+		{"roo", captureRoo},
+		{"windsurf", captureWindsurf},
+		{"opencode", captureOpenCode},
 	}
-	if *source == "codex" || *source == "all" {
-		n, err := captureCodex(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture codex: %w", err)
+	failed := 0
+	for _, src := range sources {
+		if *source != "all" && *source != src.name {
+			continue
 		}
-		fmt.Fprintf(out, "codex: %d new episodes\n", n)
-	}
-	if *source == "cursor" || *source == "all" {
-		n, err := captureCursor(ctx, st, dir)
+		n, err := src.run(ctx, st, dir)
 		if err != nil {
-			return fmt.Errorf("capture cursor: %w", err)
+			if *source != "all" {
+				return fmt.Errorf("capture %s: %w", src.name, err)
+			}
+			fmt.Fprintf(out, "%s: error: %v\n", src.name, err)
+			failed++
+			continue
 		}
-		fmt.Fprintf(out, "cursor: %d new episodes\n", n)
+		fmt.Fprintf(out, "%s: %d new episodes\n", src.name, n)
 	}
-	if *source == "gemini" || *source == "all" {
-		n, err := captureGemini(ctx, st, dir)
+	linked, linkedEpisodes, linkErr := gitlink.Run(ctx, st, time.Time{})
+	if linkErr != nil {
+		fmt.Fprintf(out, "commits: %v\n", linkErr)
+	} else if linked > 0 {
+		fmt.Fprintf(out, "linked %d commits to %d episodes\n", linked, linkedEpisodes)
+	}
+	if failed > 0 {
+		return fmt.Errorf("%d source(s) failed; see lines above", failed)
+	}
+	return nil
+}
+
+func runLink(ctx context.Context, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("link", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
+	sinceStr := fs.String("since", "", "only link episodes at or after this RFC3339 time")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	var since time.Time
+	if *sinceStr != "" {
+		t, err := time.Parse(time.RFC3339, *sinceStr)
 		if err != nil {
-			return fmt.Errorf("capture gemini: %w", err)
+			return fmt.Errorf("invalid -since %q: %w", *sinceStr, err)
 		}
-		fmt.Fprintf(out, "gemini: %d new episodes\n", n)
+		since = t
 	}
-	if *source == "hermes" || *source == "all" {
-		n, err := captureHermes(ctx, st, dir)
+	path := *dbPath
+	if path == "" {
+		var err error
+		path, err = store.DefaultPath()
 		if err != nil {
-			return fmt.Errorf("capture hermes: %w", err)
+			return fmt.Errorf("db path: %w", err)
 		}
-		fmt.Fprintf(out, "hermes: %d new episodes\n", n)
 	}
-	if *source == "cline" || *source == "all" {
-		n, err := captureCline(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture cline: %w", err)
-		}
-		fmt.Fprintf(out, "cline: %d new episodes\n", n)
+	st, err := store.Open(ctx, path)
+	if err != nil {
+		return fmt.Errorf("open store: %w", err)
 	}
-	if *source == "roo" || *source == "all" {
-		n, err := captureRoo(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture roo: %w", err)
-		}
-		fmt.Fprintf(out, "roo: %d new episodes\n", n)
+	defer st.Close()
+	linked, episodes, err := gitlink.Run(ctx, st, since)
+	if err != nil {
+		return err
 	}
-	if *source == "windsurf" || *source == "all" {
-		n, err := captureWindsurf(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture windsurf: %w", err)
-		}
-		fmt.Fprintf(out, "windsurf: %d new episodes\n", n)
-	}
-	if *source == "opencode" || *source == "all" {
-		n, err := captureOpenCode(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture opencode: %w", err)
-		}
-		fmt.Fprintf(out, "opencode: %d new episodes\n", n)
-	}
+	fmt.Fprintf(out, "linked %d commits to %d episodes\n", linked, episodes)
 	return nil
 }
 

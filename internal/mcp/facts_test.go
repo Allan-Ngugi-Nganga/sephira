@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func openFactsMCPTestStore(t *testing.T) (*Server, *store.Store, context.Context) {

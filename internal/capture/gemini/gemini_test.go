@@ -10,7 +10,7 @@ import (
 const sessionFixture = "tmp/abc123/chats/session-one.json"
 
 func TestDiscover(t *testing.T) {
-	t.Setenv("TETHER_GEMINI_DIR", "testdata")
+	t.Setenv("SEPHIRA_GEMINI_DIR", "testdata")
 	files, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
@@ -25,7 +25,7 @@ func TestDiscover(t *testing.T) {
 	if len(future) != 0 {
 		t.Fatalf("got %d files after future since, want 0", len(future))
 	}
-	t.Setenv("TETHER_GEMINI_DIR", t.TempDir())
+	t.Setenv("SEPHIRA_GEMINI_DIR", t.TempDir())
 	empty, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover missing: %v", err)
@@ -36,11 +36,11 @@ func TestDiscover(t *testing.T) {
 }
 
 func TestDetect(t *testing.T) {
-	t.Setenv("TETHER_GEMINI_DIR", "testdata")
+	t.Setenv("SEPHIRA_GEMINI_DIR", "testdata")
 	if _, exists, err := Detect(); err != nil || !exists {
 		t.Fatalf("Detect on testdata = exists %v err %v", exists, err)
 	}
-	t.Setenv("TETHER_GEMINI_DIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("SEPHIRA_GEMINI_DIR", filepath.Join(t.TempDir(), "missing"))
 	if _, exists, err := Detect(); err != nil || exists {
 		t.Fatalf("Detect on missing = exists %v err %v", exists, err)
 	}
@@ -147,5 +147,27 @@ func TestCheckpointIdempotent(t *testing.T) {
 	}
 	if len(third) != 0 {
 		t.Fatalf("third Import got %d episodes, want 0", len(third))
+	}
+}
+
+func TestReadModelNamedType(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "session-qwen.json")
+	chat := `{"sessionId":"s1","projectHash":"h","messages":[
+	  {"type":"user","content":"build the admin module","timestamp":"2026-01-02T03:04:06Z"},
+	  {"type":"qwen","content":"Here is the admin module","timestamp":"2026-01-02T03:04:07Z"},
+	  {"type":"info","content":"context compressed","timestamp":"2026-01-02T03:04:08Z"}]}`
+	if err := os.WriteFile(file, []byte(chat), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	eps, err := Read(file)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if len(eps) != 2 {
+		t.Fatalf("got %d episodes, want 2 (user + qwen assistant): %+v", len(eps), eps)
+	}
+	if eps[1].Role != "assistant" || eps[1].Text != "Here is the admin module" {
+		t.Fatalf("qwen message = %+v, want assistant", eps[1])
 	}
 }

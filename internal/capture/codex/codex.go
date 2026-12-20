@@ -1,5 +1,5 @@
 // Package codex captures conversations stored by the Codex CLI as JSONL
-// rollout files under ~/.codex/sessions (override with TETHER_CODEX_DIR).
+// rollout files under ~/.codex/sessions (override with SEPHIRA_CODEX_DIR).
 package codex
 
 import (
@@ -17,7 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const (
@@ -29,10 +29,10 @@ const (
 
 var uuidSuffix = regexp.MustCompile(`([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
 
-// DefaultDir returns the Codex home directory: TETHER_CODEX_DIR if set,
+// DefaultDir returns the Codex home directory: SEPHIRA_CODEX_DIR if set,
 // otherwise ~/.codex.
 func DefaultDir() (string, error) {
-	if p := os.Getenv("TETHER_CODEX_DIR"); p != "" {
+	if p := os.Getenv("SEPHIRA_CODEX_DIR"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()

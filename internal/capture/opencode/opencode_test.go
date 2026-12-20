@@ -45,7 +45,7 @@ func makeOpenCodeDB(t *testing.T, path string, mtime time.Time) {
 func TestDefaultDBEnvOverrideAndDiscover(t *testing.T) {
 	dir := t.TempDir()
 	db := filepath.Join(dir, "opencode.db")
-	t.Setenv("TETHER_OPENCODE_DB", db)
+	t.Setenv("SEPHIRA_OPENCODE_DB", db)
 	got, err := DefaultDB()
 	if err != nil || got != db {
 		t.Fatalf("DefaultDB = (%q, %v), want %q", got, err, db)
@@ -116,7 +116,7 @@ func TestCheckpointIdempotent(t *testing.T) {
 	dbPath := filepath.Join(dir, "opencode.db")
 	mtime := time.Date(2026, 4, 5, 6, 7, 8, 0, time.UTC)
 	makeOpenCodeDB(t, dbPath, mtime)
-	t.Setenv("TETHER_OPENCODE_DB", dbPath)
+	t.Setenv("SEPHIRA_OPENCODE_DB", dbPath)
 
 	cpPath := filepath.Join(t.TempDir(), "opencode.checkpoint.json")
 	cp, err := OpenCheckpoint(cpPath)

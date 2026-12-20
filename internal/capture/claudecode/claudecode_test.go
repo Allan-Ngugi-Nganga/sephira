@@ -20,7 +20,7 @@ func fixture(t *testing.T, name string) string {
 func TestDefaultDirAndDetect(t *testing.T) {
 	dir := t.TempDir()
 	sub := filepath.Join(dir, "projects")
-	t.Setenv("TETHER_CLAUDE_DIR", sub)
+	t.Setenv("SEPHIRA_CLAUDE_DIR", sub)
 
 	got, exists, err := Detect()
 	if err != nil {
@@ -144,7 +144,7 @@ func TestReadLongToolUseIsCapped(t *testing.T) {
 }
 
 func TestDiscover(t *testing.T) {
-	t.Setenv("TETHER_CLAUDE_DIR", fixture(t, ""))
+	t.Setenv("SEPHIRA_CLAUDE_DIR", fixture(t, ""))
 	files, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
@@ -162,7 +162,7 @@ func TestDiscover(t *testing.T) {
 	}
 
 	missing := filepath.Join(t.TempDir(), "does-not-exist")
-	t.Setenv("TETHER_CLAUDE_DIR", missing)
+	t.Setenv("SEPHIRA_CLAUDE_DIR", missing)
 	files, err = Discover(time.Time{})
 	if err != nil || len(files) != 0 {
 		t.Fatalf("Discover missing = (%v, %v), want empty nil error", files, err)

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 // FileStamp identifies a version of a task history file.

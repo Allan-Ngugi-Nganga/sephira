@@ -20,7 +20,7 @@ change either without an ADR in `docs/design.md` §7.
 
 ## Stack rules
 
-- Go (module `tether`), official MCP SDK `github.com/modelcontextprotocol/go-sdk`.
+- Go (module `sephira`), official MCP SDK `github.com/modelcontextprotocol/go-sdk`.
 - SQLite via `modernc.org/sqlite` (pure Go, FTS5). *No CGO: build with
   `CGO_ENABLED=0`.*
 - No network listener in v0.1. stdio transport only.
@@ -30,7 +30,7 @@ change either without an ADR in `docs/design.md` §7.
 ## Layout (target for v0.1)
 
 ```
-cmd/tether/            entry point: `tether mcp`, `tether capture`, `tether audit`
+cmd/sephira/            entry point: `sephira mcp`, `sephira capture`, `sephira audit`
 internal/store/        SQLite: episodes, facts, proposals, audit; migrations
 internal/capture/      one package per source: claudecode/, hermes/, ...
 internal/mcp/          tool definitions and handlers
@@ -41,7 +41,7 @@ internal/retrieval/    FTS5 query building, ranking, budget
 
 ```
 make check     # gofmt check, go vet, go test — the definition of green
-make build     # CGO_ENABLED=0 static binary at bin/tether
+make build     # CGO_ENABLED=0 static binary at bin/sephira
 ```
 
 ## Definition of done for a task

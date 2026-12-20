@@ -18,7 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Store is a handle to the local Tether database.
+// Store is a handle to the local Sephira database.
 type Store struct {
 	db   *sql.DB
 	path string
@@ -33,6 +33,14 @@ type Episode struct {
 	Text           string    `json:"text"`
 	ConversationID string    `json:"conversation_id"`
 	Project        string    `json:"project"`
+}
+
+// Commit is a git commit linked to one or more episodes.
+type Commit struct {
+	Hash    string `json:"hash"`
+	Repo    string `json:"repo"`
+	TS      string `json:"ts"`
+	Subject string `json:"subject"`
 }
 
 // Hit is one search result. Score is in (0, 1] and only comparable within a
@@ -61,17 +69,17 @@ type AuditEntry struct {
 	Hash        string   `json:"hash"`
 }
 
-// DefaultPath returns the database path: TETHER_DB if set, otherwise
-// ~/.local/share/tether/tether.db.
+// DefaultPath returns the database path: SEPHIRA_DB if set, otherwise
+// ~/.local/share/sephira/sephira.db.
 func DefaultPath() (string, error) {
-	if p := os.Getenv("TETHER_DB"); p != "" {
+	if p := os.Getenv("SEPHIRA_DB"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("home dir: %w", err)
 	}
-	return filepath.Join(home, ".local", "share", "tether", "tether.db"), nil
+	return filepath.Join(home, ".local", "share", "sephira", "sephira.db"), nil
 }
 
 // Open opens (creating if needed) the database at path and applies migrations.
@@ -220,6 +228,53 @@ var migrations = [][]string{
 		)`,
 		`CREATE INDEX IF NOT EXISTS proposals_status_idx ON proposals(status, created_at DESC)`,
 	},
+	{ // v4: dense episode embeddings (little-endian float32 blobs)
+		`CREATE TABLE IF NOT EXISTS embeddings (
+			episode_id TEXT NOT NULL,
+			model TEXT NOT NULL,
+			dim INTEGER NOT NULL,
+			vec BLOB NOT NULL,
+			PRIMARY KEY (episode_id, model)
+		)`,
+		`CREATE INDEX IF NOT EXISTS embeddings_model_idx ON embeddings(model)`,
+	},
+	{ // v5: fact keys, revisions, evidence quotes and the revision log
+		`ALTER TABLE facts ADD COLUMN key TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE facts ADD COLUMN rev INTEGER NOT NULL DEFAULT 1`,
+		`ALTER TABLE facts ADD COLUMN evidence_quote TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE proposals ADD COLUMN key TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE proposals ADD COLUMN evidence_quote TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE proposals ADD COLUMN expected_revision INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS fact_revisions(
+			rev INTEGER PRIMARY KEY AUTOINCREMENT,
+			fact_id TEXT NOT NULL,
+			claim TEXT NOT NULL,
+			scope TEXT NOT NULL,
+			source_episode_id TEXT NOT NULL,
+			evidence_quote TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL,
+			valid_from TEXT NOT NULL,
+			changed_at TEXT NOT NULL,
+			changed_by TEXT NOT NULL DEFAULT 'user'
+		)`,
+		`CREATE INDEX IF NOT EXISTS fact_revisions_fact_idx ON fact_revisions(fact_id, rev)`,
+	},
+	{ // v6: commits and links from episodes to the commits they produced
+		`CREATE TABLE IF NOT EXISTS commits(
+			hash TEXT NOT NULL,
+			repo TEXT NOT NULL,
+			ts TEXT NOT NULL,
+			subject TEXT NOT NULL,
+			PRIMARY KEY(hash, repo)
+		)`,
+		`CREATE TABLE IF NOT EXISTS episode_commits(
+			episode_id TEXT NOT NULL,
+			commit_hash TEXT NOT NULL,
+			repo TEXT NOT NULL,
+			PRIMARY KEY(episode_id, commit_hash, repo)
+		)`,
+		`CREATE INDEX IF NOT EXISTS episode_commits_episode_idx ON episode_commits(episode_id)`,
+	},
 }
 
 func formatTS(t time.Time) string {
@@ -291,6 +346,122 @@ func (s *Store) GetEpisode(ctx context.Context, id string) (Episode, error) {
 	return e, nil
 }
 
+// ListProjects returns distinct non-empty episode projects with ts >= since.
+// A zero since includes all episodes. Projects are sorted for stable output.
+func (s *Store) ListProjects(ctx context.Context, since time.Time) ([]string, error) {
+	query := `SELECT DISTINCT project FROM episodes WHERE project != ''`
+	var args []any
+	if !since.IsZero() {
+		query += ` AND ts >= ?`
+		args = append(args, formatTS(since))
+	}
+	query += ` ORDER BY project`
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list projects: %w", err)
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var project string
+		if err := rows.Scan(&project); err != nil {
+			return nil, fmt.Errorf("scan project: %w", err)
+		}
+		out = append(out, project)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("project rows: %w", err)
+	}
+	return out, nil
+}
+
+// EpisodesByProject returns episodes for project with ts >= since, oldest
+// first. A zero since includes all episodes.
+func (s *Store) EpisodesByProject(ctx context.Context, project string, since time.Time) ([]Episode, error) {
+	query := `SELECT id, source, role, ts, text, conversation_id, project FROM episodes WHERE project = ?`
+	args := []any{project}
+	if !since.IsZero() {
+		query += ` AND ts >= ?`
+		args = append(args, formatTS(since))
+	}
+	query += ` ORDER BY ts ASC, id ASC`
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("episodes by project: %w", err)
+	}
+	defer rows.Close()
+	out := []Episode{}
+	for rows.Next() {
+		var e Episode
+		var ts string
+		if err := rows.Scan(&e.ID, &e.Source, &e.Role, &ts, &e.Text, &e.ConversationID, &e.Project); err != nil {
+			return nil, fmt.Errorf("scan episode: %w", err)
+		}
+		e.TS, err = parseTS(ts)
+		if err != nil {
+			return nil, fmt.Errorf("episode ts: %w", err)
+		}
+		out = append(out, e)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("episode rows: %w", err)
+	}
+	return out, nil
+}
+
+// LinkCommit upserts the commit row and links it to episodeID. Linking the same
+// episode/commit/repo again is a no-op.
+func (s *Store) LinkCommit(ctx context.Context, episodeID string, c Commit) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("begin link commit: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO commits(hash, repo, ts, subject) VALUES (?, ?, ?, ?)
+		 ON CONFLICT(hash, repo) DO UPDATE SET ts = excluded.ts, subject = excluded.subject`,
+		c.Hash, c.Repo, c.TS, c.Subject); err != nil {
+		tx.Rollback()
+		return fmt.Errorf("upsert commit: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx,
+		`INSERT OR IGNORE INTO episode_commits(episode_id, commit_hash, repo) VALUES (?, ?, ?)`,
+		episodeID, c.Hash, c.Repo); err != nil {
+		tx.Rollback()
+		return fmt.Errorf("link commit: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit link: %w", err)
+	}
+	return nil
+}
+
+// CommitsForEpisode returns commits linked to episodeID, newest first. It
+// returns an empty slice when there are none.
+func (s *Store) CommitsForEpisode(ctx context.Context, episodeID string) ([]Commit, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT c.hash, c.repo, c.ts, c.subject
+		 FROM episode_commits ec
+		 JOIN commits c ON c.hash = ec.commit_hash AND c.repo = ec.repo
+		 WHERE ec.episode_id = ?
+		 ORDER BY c.ts DESC, c.hash ASC`, episodeID)
+	if err != nil {
+		return nil, fmt.Errorf("commits for episode: %w", err)
+	}
+	defer rows.Close()
+	out := []Commit{}
+	for rows.Next() {
+		var c Commit
+		if err := rows.Scan(&c.Hash, &c.Repo, &c.TS, &c.Subject); err != nil {
+			return nil, fmt.Errorf("scan commit: %w", err)
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("commit rows: %w", err)
+	}
+	return out, nil
+}
+
 // Search runs a full-text search. limit is clamped to 1..20. since and until
 // bound ts inclusively when non-zero. A query with no tokens returns no hits
 // and no error. The boolean reports whether limit cut the result set.
@@ -301,6 +472,12 @@ func (s *Store) Search(ctx context.Context, query string, limit int, since, unti
 	if limit > 20 {
 		limit = 20
 	}
+	return s.searchN(ctx, query, limit, since, until)
+}
+
+// searchN runs the FTS query with an explicit limit (no 1..20 clamp) for
+// internal legs such as hybrid retrieval.
+func (s *Store) searchN(ctx context.Context, query string, limit int, since, until time.Time) ([]Hit, bool, error) {
 	match := BuildFTSQuery(query)
 	if match == "" {
 		return []Hit{}, false, nil

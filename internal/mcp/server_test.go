@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
-	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "tether.db"))
+	st, err := store.Open(context.Background(), filepath.Join(t.TempDir(), "sephira.db"))
 	if err != nil {
 		t.Fatalf("open store: %v", err)
 	}

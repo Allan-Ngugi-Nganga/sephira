@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const historyFile = "api_conversation_history.json"

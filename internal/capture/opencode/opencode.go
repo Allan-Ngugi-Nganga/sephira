@@ -1,5 +1,5 @@
 // Package opencode captures conversations stored by OpenCode in its SQLite
-// database (override the database path with TETHER_OPENCODE_DB).
+// database (override the database path with SEPHIRA_OPENCODE_DB).
 package opencode
 
 import (
@@ -17,7 +17,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const Source = "opencode"
@@ -28,10 +28,10 @@ var candidateTables = map[string]bool{
 	"parts": true, "part": true,
 }
 
-// DefaultDB returns the OpenCode database path: TETHER_OPENCODE_DB if set,
+// DefaultDB returns the OpenCode database path: SEPHIRA_OPENCODE_DB if set,
 // otherwise ~/.local/share/opencode/opencode.db (or opencode.sqlite).
 func DefaultDB() (string, error) {
-	if p := os.Getenv("TETHER_OPENCODE_DB"); p != "" {
+	if p := os.Getenv("SEPHIRA_OPENCODE_DB"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()
@@ -48,6 +48,22 @@ func DefaultDB() (string, error) {
 		return sq, nil
 	}
 	return db, nil
+}
+
+// Detect reports where OpenCode keeps its database and whether it exists.
+func Detect() (path string, exists bool, err error) {
+	path, err = DefaultDB()
+	if err != nil {
+		return "", false, err
+	}
+	info, statErr := os.Stat(path)
+	if statErr != nil {
+		if errors.Is(statErr, os.ErrNotExist) {
+			return path, false, nil
+		}
+		return path, false, fmt.Errorf("stat opencode db: %w", statErr)
+	}
+	return path, !info.IsDir(), nil
 }
 
 func candidates() ([]string, error) {

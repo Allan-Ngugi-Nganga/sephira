@@ -1,5 +1,5 @@
 // Package windsurf captures conversations stored by Windsurf in SQLite
-// state.vscdb files (override the User directory with TETHER_WINDSURF_DIR).
+// state.vscdb files (override the User directory with SEPHIRA_WINDSURF_DIR).
 package windsurf
 
 import (
@@ -18,17 +18,17 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const Source = "windsurf"
 
 var chatKeyHints = []string{"aichat", "chatdata", "composer", "bubble", "chat"}
 
-// DefaultDir returns the Windsurf User directory: TETHER_WINDSURF_DIR if set,
+// DefaultDir returns the Windsurf User directory: SEPHIRA_WINDSURF_DIR if set,
 // otherwise the platform default.
 func DefaultDir() (string, error) {
-	if p := os.Getenv("TETHER_WINDSURF_DIR"); p != "" {
+	if p := os.Getenv("SEPHIRA_WINDSURF_DIR"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()
