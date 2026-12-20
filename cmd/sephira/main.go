@@ -23,12 +23,13 @@ import (
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/opencode"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/roo"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/windsurf"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/gitlink"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/mcp"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
 }
 
 func main() {
@@ -51,6 +52,8 @@ func main() {
 		err = runSearch(ctx, os.Args[2:], os.Stdout)
 	case "index":
 		err = runIndex(ctx, os.Args[2:], os.Stdout)
+	case "link":
+		err = runLink(ctx, os.Args[2:], os.Stdout)
 	case "doctor":
 		err = runDoctor(os.Args[2:], os.Stdout)
 	default:
@@ -153,9 +156,52 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		}
 		fmt.Fprintf(out, "%s: %d new episodes\n", src.name, n)
 	}
+	linked, linkedEpisodes, linkErr := gitlink.Run(ctx, st, time.Time{})
+	if linkErr != nil {
+		fmt.Fprintf(out, "commits: %v\n", linkErr)
+	} else if linked > 0 {
+		fmt.Fprintf(out, "linked %d commits to %d episodes\n", linked, linkedEpisodes)
+	}
 	if failed > 0 {
 		return fmt.Errorf("%d source(s) failed; see lines above", failed)
 	}
+	return nil
+}
+
+func runLink(ctx context.Context, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("link", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
+	sinceStr := fs.String("since", "", "only link episodes at or after this RFC3339 time")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	var since time.Time
+	if *sinceStr != "" {
+		t, err := time.Parse(time.RFC3339, *sinceStr)
+		if err != nil {
+			return fmt.Errorf("invalid -since %q: %w", *sinceStr, err)
+		}
+		since = t
+	}
+	path := *dbPath
+	if path == "" {
+		var err error
+		path, err = store.DefaultPath()
+		if err != nil {
+			return fmt.Errorf("db path: %w", err)
+		}
+	}
+	st, err := store.Open(ctx, path)
+	if err != nil {
+		return fmt.Errorf("open store: %w", err)
+	}
+	defer st.Close()
+	linked, episodes, err := gitlink.Run(ctx, st, since)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "linked %d commits to %d episodes\n", linked, episodes)
 	return nil
 }
 
