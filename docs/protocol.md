@@ -90,6 +90,7 @@ Output:
       "score": 0.87
     }
   ],
+  "retrieval": "keyword",
   "truncated": false
 }
 ```
@@ -100,6 +101,9 @@ Output:
 - `score` is 0 to 1 and only comparable within one response; it exists for ordering,
   not for thresholds across versions.
 - `truncated` is true when `limit` cut the result set.
+- `retrieval` is `keyword` for FTS5 BM25 only, or `hybrid` when an embedding endpoint is
+  configured (BM25 + cosine fused by reciprocal rank fusion, k=60). Embedder failures fall
+  back to `keyword` and never fail the call.
 
 ### 4.2 `get_context` (v0.1)
 
@@ -120,21 +124,30 @@ Output:
       "claim": "Runs Cercle, a guest-retention product for restaurants and hotels in Nairobi.",
       "scope": "work",
       "valid_from": "2026-11-02",
-      "source_episode_id": "e_7f3a2c"
+      "source_episode_id": "e_7f3a2c",
+      "key": "projects.current",
+      "revision": 1,
+      "validity": "valid"
     }
   ],
+  "stale_hidden": 0,
   "note": ""
 }
 ```
 
 Rules: facts are active only (superseded ones excluded); the response is cut to fit
-`budget_tokens`; if nothing fits, `facts: []` and a plain `note` saying so.
+`budget_tokens`; if nothing fits, `facts: []` and a plain `note` saying so. `validity`
+is checked at read time against the source episode: `valid`; `stale` when
+`evidence_quote` is no longer found in the episode text; `unverifiable` when the
+source episode is missing. Stale and unverifiable facts are not returned in `facts`;
+they are counted in `stale_hidden` and named in `note`.
 
 ### 4.3 `get_episode` (v0.2)
 
 Input `{"id": "e_7f3a2c"}`. Returns the full episode record (text, source, role,
-ts, project, conversation_id). `not_found` if unknown; `scope_denied` if the
-episode is outside the token's scopes.
+ts, project, conversation_id, and `commits`: an array of `{hash, repo, ts, subject}`
+commits linked to the episode by `sephira link`). `not_found` if unknown;
+`scope_denied` if the episode is outside the token's scopes.
 
 ### 4.4 `remember` (v0.2)
 
@@ -142,6 +155,16 @@ Proposes a fact for the user to accept. Never writes a fact directly.
 
 Input: `{"claim": "Prefers Go for backend services.", "scope": "preferences", "source_episode_id": "e_7f3a2c"}`.
 `claim` 6 to 300 characters; `scope` one of the five; `source_episode_id` must exist.
+Optional fields: `key` (stable identity for the fact, max 64 characters), `evidence_quote`
+(a verbatim substring of the source episode text, rejected with `invalid_input` when
+absent), and `expected_revision` (revision of the active fact with the same scope and
+key that this proposal replaces; 0 means none).
+
+If `key` is set and an active fact with the same scope and key exists at a revision
+other than `expected_revision`, the call fails with error code `conflict`, naming the
+fact id, revision and claim. Re-read with `get_context` and retry with the current
+revision. Accepting a keyed proposal supersedes the old fact only when the revision
+still matches.
 
 Output: `{"proposal_id": "p_22a9", "status": "pending"}`. A proposal expires after 7
 days if unreviewed. Requires the `propose` scope.
@@ -201,7 +224,7 @@ MCP tool errors use `isError: true` and a text content that is a JSON object:
 {"code": "invalid_input", "message": "query must be 1 to 200 characters"}
 ```
 
-Codes: `invalid_input`, `scope_denied`, `not_found`, `rate_limited`, `internal`.
+Codes: `invalid_input`, `scope_denied`, `not_found`, `conflict`, `rate_limited`, `internal`.
 Error messages never contain stored content or another user's data. "Nothing
 found" for a search is *not* an error (section 4.1).
 
