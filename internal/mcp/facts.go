@@ -110,6 +110,9 @@ func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetC
 		return out, invalidInput("scope must be one of identity, work, voice, preferences, projects")
 	}
 	if !s.granted()[scope] {
+		if aerr := s.auditDenied(ctx, "read_denied", scope, ""); aerr != nil {
+			return out, aerr
+		}
 		return out, scopeDenied(scope)
 	}
 	budget := in.BudgetTokens
@@ -216,6 +219,9 @@ type RememberOutput struct {
 func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (RememberOutput, error) {
 	out := RememberOutput{}
 	if !s.granted()["propose"] {
+		if aerr := s.auditDenied(ctx, "propose_denied", strings.TrimSpace(in.Scope), ""); aerr != nil {
+			return out, aerr
+		}
 		return out, scopeDenied("propose")
 	}
 	claim := strings.TrimSpace(in.Claim)
@@ -227,6 +233,12 @@ func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (Remember
 	if !validScope(scope) {
 		return out, invalidInput("scope must be one of identity, work, voice, preferences, projects")
 	}
+	if !s.granted()[scope] {
+		if aerr := s.auditDenied(ctx, "propose_denied", scope, ""); aerr != nil {
+			return out, aerr
+		}
+		return out, scopeDenied(scope)
+	}
 	src := strings.TrimSpace(in.SourceEpisodeID)
 	if src == "" {
 		return out, invalidInput("source_episode_id is required")
@@ -237,6 +249,14 @@ func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (Remember
 			return out, invalidInput("source_episode_id not found")
 		}
 		return out, internalError()
+	}
+	// A proposal must not read, quote-check or conflict against an episode the
+	// caller could not read itself.
+	if !s.granted()[ep.Scope] {
+		if aerr := s.auditDenied(ctx, "propose_denied", ep.Scope, ""); aerr != nil {
+			return out, aerr
+		}
+		return out, scopeDenied(ep.Scope)
 	}
 	key := strings.TrimSpace(in.Key)
 	if utf8.RuneCountInString(key) > maxKeyRunes {

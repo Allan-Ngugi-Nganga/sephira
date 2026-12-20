@@ -191,7 +191,7 @@ func TestGetEpisodeScopeDenied(t *testing.T) {
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("audit rows = %+v, err=%v", rows, err)
 	}
-	if rows[0].Action != "read" || len(rows[0].ResultIDs) != 0 {
+	if rows[0].Action != "read_denied" || len(rows[0].ResultIDs) != 0 {
 		t.Fatalf("denied read audit = %+v", rows[0])
 	}
 

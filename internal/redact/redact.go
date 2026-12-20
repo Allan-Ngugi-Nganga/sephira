@@ -5,7 +5,10 @@
 // Non-matching text is returned byte-identical. Text is idempotent.
 package redact
 
-import "regexp"
+import (
+	"regexp"
+	"strings"
+)
 
 // Patterns are applied in order. Specific token shapes run after key/value
 // assignments so an explicit assignment gets the generic [REDACTED:secret]
@@ -62,6 +65,15 @@ func replaceAssignments(s string) string {
 		quoted := m[6] >= 0 || m[8] >= 0
 		secretish := quoted
 		if !quoted && bareStart >= 0 {
+			// Unambiguous secret names: any bare value of 8+ chars is a
+			// credential even when it is letters only.
+			switch strings.ToLower(s[m[2]:m[3]]) {
+			case "password", "passwd", "pwd", "secret", "client_secret",
+				"api_key", "apikey", "access_token", "refresh_token", "auth_token":
+				secretish = true
+			}
+		}
+		if !secretish && bareStart >= 0 {
 			for _, r := range s[bareStart:bareEnd] {
 				if (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '~' || r == '+' || r == '/' || r == '-' || r == '=' {
 					secretish = true

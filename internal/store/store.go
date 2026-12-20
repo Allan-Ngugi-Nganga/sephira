@@ -159,6 +159,9 @@ func (s *Store) migrate(ctx context.Context) error {
 			return fmt.Errorf("commit migration %d: %w", version, err)
 		}
 	}
+	if err := s.scrubSecrets(ctx); err != nil {
+		return fmt.Errorf("scrub secrets: %w", err)
+	}
 	return nil
 }
 
@@ -324,22 +327,39 @@ func (s *Store) AddEpisode(ctx context.Context, e Episode) (Episode, error) {
 		e.TS = time.Now().UTC()
 	}
 	e.TS = e.TS.UTC()
-	e.Scope = strings.TrimSpace(e.Scope)
-	if e.Scope == "" {
-		e.Scope = "work"
-	}
 	// One choke point: redact before hashing, storing and FTS indexing so the
 	// content id, stored text and search index all agree.
 	e.Text = redact.Text(e.Text)
+	// An empty scope means "unspecified": new episodes get work and existing
+	// episodes keep the scope they already have. An explicit scope also
+	// re-tags an episode that was captured earlier under another scope.
+	e.Scope = strings.TrimSpace(e.Scope)
+	scopeExplicit := e.Scope != ""
+	if !scopeExplicit {
+		e.Scope = "work"
+	}
 	if e.ID == "" {
 		e.ID = episodeID(e)
 	}
-	_, err := s.db.ExecContext(ctx,
+	res, err := s.db.ExecContext(ctx,
 		`INSERT OR IGNORE INTO episodes(id, source, role, ts, text, conversation_id, project, scope)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		e.ID, e.Source, e.Role, formatTS(e.TS), e.Text, e.ConversationID, e.Project, e.Scope)
 	if err != nil {
 		return Episode{}, fmt.Errorf("insert episode: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		if scopeExplicit {
+			if _, err := s.db.ExecContext(ctx,
+				`UPDATE episodes SET scope = ? WHERE id = ? AND scope <> ?`,
+				e.Scope, e.ID, e.Scope); err != nil {
+				return Episode{}, fmt.Errorf("retag episode: %w", err)
+			}
+		}
+		var actual string
+		if err := s.db.QueryRowContext(ctx, `SELECT scope FROM episodes WHERE id = ?`, e.ID).Scan(&actual); err == nil {
+			e.Scope = actual
+		}
 	}
 	return e, nil
 }

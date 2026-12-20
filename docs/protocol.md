@@ -52,12 +52,14 @@ Every tool call is scoped; `scopes` in the input is optional and defaults to the
 token's granted scopes. Asking for a scope the token does not hold is
 `scope_denied` (section 6).
 
-Episodes carry a `scope` column. `sephira capture -scope <scope>` tags what it writes
-(default `work`, or `SEPHIRA_SCOPE`); episodes captured before v0.7.0 default to `work`.
-On stdio the granted set comes from `SEPHIRA_SCOPES` (unset grants everything).
-`search_memory` filters hits by the effective scopes, `get_context` requires the
-requested scope to be granted, `remember` requires `propose`, and `get_episode` answers
-`scope_denied` for an episode outside the granted set.
+Episodes carry a `scope` column. `sephira capture -scope <scope>` (or `SEPHIRA_SCOPE`)
+tags what it writes: a new episode gets `work` when no scope is given, an existing
+episode keeps its scope unless a scope is passed explicitly, and an explicit scope
+re-tags an episode captured earlier under another one. On stdio the granted set comes
+from `SEPHIRA_SCOPES` (unset grants everything). `search_memory` filters hits by the
+effective scopes, `get_context` requires the requested scope to be granted, `remember`
+requires `propose` plus the claim's scope and the source episode's scope to be granted,
+and `get_episode` answers `scope_denied` for an episode outside the granted set.
 
 ## 4. Tools
 
@@ -179,7 +181,8 @@ revision. Accepting a keyed proposal supersedes the old fact only when the revis
 still matches.
 
 Output: `{"proposal_id": "p_22a9", "status": "pending"}`. A proposal expires after 7
-days if unreviewed. Requires the `propose` scope.
+days if unreviewed. Requires the `propose` scope; the claim's `scope` and the source
+episode's scope must also be granted read scopes (`scope_denied` otherwise).
 
 ### 4.5 Redaction at capture
 
@@ -187,8 +190,11 @@ Episodes pass through a redactor before they are hashed or stored. PEM private k
 AWS access key ids, GitHub tokens, OpenAI/Anthropic keys, Slack tokens, Google API
 keys, JWTs, Bearer tokens, credentials in URLs and secret key/value assignments become
 `[REDACTED:<kind>]` in the stored text, the FTS index and every read path
-(`search_memory`, `get_episode`, `sephira search`). Redaction is always on; rows
-stored before v0.7.0 are not rewritten.
+(`search_memory`, `get_episode`, `sephira search`). Redaction is always on. On the
+first open of an upgraded binary, rows stored before redaction existed are scrubbed
+once: episode ids stay the same, embeddings for changed episodes are dropped (run
+`sephira index` to refresh them), and claims and quotes in facts, fact revisions and
+proposals are rewritten too.
 
 ## 5. OAuth 2.1 (v0.3)
 
@@ -263,6 +269,8 @@ start returns a compact context card.
 
 Every tool call writes one row, whether or not it returned results:
 `{seq, ts, actor, action, scope, query_hash, result_ids, result_count, prev_hash, hash}`.
+Refused calls are recorded with `action` `search_denied`, `read_denied` or
+`propose_denied`, the requested scope and no result ids.
 `hash` is SHA-256 over the canonical JSON of the row with `prev_hash` prepended.
 Rows are append-only; export with `sephira audit --json`. Deletion is recorded as an
 event without content.

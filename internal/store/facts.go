@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/redact"
 )
 
 // Fact statuses.
@@ -130,11 +132,11 @@ func recordRevision(ctx context.Context, ex execContexter, f Fact, changedBy str
 // returns the stored record. ID, valid_from (today), rev (1) and status
 // (active) are filled in when empty.
 func (s *Store) AddFact(ctx context.Context, f Fact) (Fact, error) {
-	f.Claim = strings.TrimSpace(f.Claim)
+	f.Claim = redact.Text(strings.TrimSpace(f.Claim))
 	f.Scope = strings.TrimSpace(f.Scope)
 	f.SourceEpisodeID = strings.TrimSpace(f.SourceEpisodeID)
 	f.Key = strings.TrimSpace(f.Key)
-	f.EvidenceQuote = strings.TrimSpace(f.EvidenceQuote)
+	f.EvidenceQuote = redact.Text(strings.TrimSpace(f.EvidenceQuote))
 	if f.Claim == "" {
 		return Fact{}, errors.New("fact claim is required")
 	}
@@ -263,11 +265,11 @@ func (s *Store) FactValidity(ctx context.Context, f Fact) (string, error) {
 // AddProposal records a pending proposal. It never writes a fact. ID, status
 // (pending), created_at and expires_at (7 days later) are filled in when empty.
 func (s *Store) AddProposal(ctx context.Context, p Proposal) (Proposal, error) {
-	p.Claim = strings.TrimSpace(p.Claim)
+	p.Claim = redact.Text(strings.TrimSpace(p.Claim))
 	p.Scope = strings.TrimSpace(p.Scope)
 	p.SourceEpisodeID = strings.TrimSpace(p.SourceEpisodeID)
 	p.Key = strings.TrimSpace(p.Key)
-	p.EvidenceQuote = strings.TrimSpace(p.EvidenceQuote)
+	p.EvidenceQuote = redact.Text(strings.TrimSpace(p.EvidenceQuote))
 	if p.Claim == "" {
 		return Proposal{}, errors.New("proposal claim is required")
 	}
