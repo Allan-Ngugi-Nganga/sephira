@@ -149,3 +149,25 @@ func TestCheckpointIdempotent(t *testing.T) {
 		t.Fatalf("third Import got %d episodes, want 0", len(third))
 	}
 }
+
+func TestReadModelNamedType(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "session-qwen.json")
+	chat := `{"sessionId":"s1","projectHash":"h","messages":[
+	  {"type":"user","content":"build the admin module","timestamp":"2026-01-02T03:04:06Z"},
+	  {"type":"qwen","content":"Here is the admin module","timestamp":"2026-01-02T03:04:07Z"},
+	  {"type":"info","content":"context compressed","timestamp":"2026-01-02T03:04:08Z"}]}`
+	if err := os.WriteFile(file, []byte(chat), 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	eps, err := Read(file)
+	if err != nil {
+		t.Fatalf("Read: %v", err)
+	}
+	if len(eps) != 2 {
+		t.Fatalf("got %d episodes, want 2 (user + qwen assistant): %+v", len(eps), eps)
+	}
+	if eps[1].Role != "assistant" || eps[1].Text != "Here is the admin module" {
+		t.Fatalf("qwen message = %+v, want assistant", eps[1])
+	}
+}
