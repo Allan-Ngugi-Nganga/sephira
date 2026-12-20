@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -57,11 +58,76 @@ type Server struct {
 	embedder embed.Embedder
 }
 
+// readScopes is the canonical order of the five read scopes.
+var readScopes = []string{"identity", "work", "voice", "preferences", "projects"}
+
+// granted returns the scopes granted to this stdio server. SEPHIRA_SCOPES is a
+// comma- or space-separated list (e.g. "work,projects" or "work projects");
+// "propose" is the write grant. Unset grants every read scope and propose.
+// Names outside the five scopes and propose are ignored.
+func (s *Server) granted() map[string]bool {
+	g := map[string]bool{}
+	raw := strings.TrimSpace(os.Getenv("SEPHIRA_SCOPES"))
+	if raw == "" {
+		for _, sc := range readScopes {
+			g[sc] = true
+		}
+		g["propose"] = true
+		return g
+	}
+	for _, tok := range strings.Fields(strings.ReplaceAll(raw, ",", " ")) {
+		if tok == "propose" || validScope(tok) {
+			g[tok] = true
+		}
+	}
+	return g
+}
+
+// auditDenied records a refused call in the audit chain: the requested scope
+// and query hash are kept, never contents, and no result ids.
+func (s *Server) auditDenied(ctx context.Context, action, scope, queryHash string) error {
+	if err := s.store.AppendAudit(ctx, store.AuditEntry{
+		Actor:       "stdio",
+		Action:      action,
+		Scope:       scope,
+		QueryHash:   queryHash,
+		ResultIDs:   []string{},
+		ResultCount: 0,
+	}); err != nil {
+		return fmt.Errorf("audit %s: %w", action, err)
+	}
+	return nil
+}
+
+// effectiveScopes validates requested scopes against the grant. An empty
+// request defaults to the granted read scopes in canonical order.
+func (s *Server) effectiveScopes(requested []string) ([]string, error) {
+	g := s.granted()
+	if len(requested) == 0 {
+		out := make([]string, 0, len(readScopes))
+		for _, sc := range readScopes {
+			if g[sc] {
+				out = append(out, sc)
+			}
+		}
+		return out, nil
+	}
+	out := make([]string, 0, len(requested))
+	for _, raw := range requested {
+		sc := strings.TrimSpace(raw)
+		if !validScope(sc) || !g[sc] {
+			return nil, scopeDenied(sc)
+		}
+		out = append(out, sc)
+	}
+	return out, nil
+}
+
 // NewServer builds an MCP server with the Sephira tools registered. Hybrid
 // retrieval is enabled when SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL are set.
 func NewServer(st *store.Store) *mcp.Server {
 	s := &Server{store: st, embedder: embed.FromEnv()}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.6.0"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.8.0"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
@@ -107,33 +173,44 @@ func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput
 	if !since.IsZero() && !until.IsZero() && until.Before(since) {
 		return out, errors.New("until must not be before since")
 	}
-	// Scopes are accepted for protocol compatibility; episodes carry no scope
-	// column yet, so they do not filter in v0.1.
+	qsum := sha256.Sum256([]byte(in.Query))
+	queryHash := hex.EncodeToString(qsum[:])
+	scopes, err := s.effectiveScopes(in.Scopes)
+	if err != nil {
+		if aerr := s.auditDenied(ctx, "search_denied", strings.Join(in.Scopes, " "), queryHash); aerr != nil {
+			return out, aerr
+		}
+		return out, err
+	}
 	var hits []store.Hit
 	var truncated bool
 	usedHybrid := false
-	if s.embedder != nil {
-		// Embedding failures never fail the tool; they fall back to keyword.
-		if vecs, eerr := s.embedder.Embed(ctx, []string{in.Query}); eerr == nil && len(vecs) == 1 && len(vecs[0]) > 0 {
-			hh, herr := s.store.SearchHybrid(ctx, in.Query, vecs[0], s.embedder.Model(), limit+1, since, until)
-			if herr != nil {
-				return out, herr
+	// An empty effective set means the grant holds no read scope: return no
+	// hits without querying the store (an empty filter there means "all").
+	if len(scopes) > 0 {
+		if s.embedder != nil {
+			// Embedding failures never fail the tool; they fall back to keyword.
+			if vecs, eerr := s.embedder.Embed(ctx, []string{in.Query}); eerr == nil && len(vecs) == 1 && len(vecs[0]) > 0 {
+				hh, herr := s.store.SearchHybrid(ctx, in.Query, vecs[0], s.embedder.Model(), limit+1, since, until, scopes)
+				if herr != nil {
+					return out, herr
+				}
+				if len(hh) > limit {
+					truncated = true
+					hh = hh[:limit]
+				}
+				hits = hh
+				usedHybrid = true
 			}
-			if len(hh) > limit {
-				truncated = true
-				hh = hh[:limit]
+		}
+		if !usedHybrid {
+			hits, truncated, err = s.store.Search(ctx, in.Query, limit, since, until, scopes)
+			if err != nil {
+				return out, err
 			}
-			hits = hh
-			usedHybrid = true
+		} else {
+			out.Retrieval = "hybrid"
 		}
-	}
-	if !usedHybrid {
-		hits, truncated, err = s.store.Search(ctx, in.Query, limit, since, until)
-		if err != nil {
-			return out, err
-		}
-	} else {
-		out.Retrieval = "hybrid"
 	}
 	for _, h := range hits {
 		out.Matches = append(out.Matches, Match{
@@ -151,12 +228,11 @@ func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput
 	for _, m := range out.Matches {
 		resultIDs = append(resultIDs, m.EpisodeID)
 	}
-	qsum := sha256.Sum256([]byte(in.Query))
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
 		Actor:       "stdio",
 		Action:      "search",
-		Scope:       strings.Join(in.Scopes, " "),
-		QueryHash:   hex.EncodeToString(qsum[:]),
+		Scope:       strings.Join(scopes, " "),
+		QueryHash:   queryHash,
 		ResultIDs:   resultIDs,
 		ResultCount: len(resultIDs),
 	}); err != nil {

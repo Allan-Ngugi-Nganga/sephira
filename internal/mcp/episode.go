@@ -55,6 +55,12 @@ func (s *Server) HandleGetEpisode(ctx context.Context, in GetEpisodeInput) (GetE
 		}
 		return GetEpisodeOutput{}, fmt.Errorf("get episode: %w", err)
 	}
+	if !s.granted()[ep.Scope] {
+		if aerr := s.auditEpisodeDenied(ctx); aerr != nil {
+			return GetEpisodeOutput{}, aerr
+		}
+		return out, scopeDenied(ep.Scope)
+	}
 	out = GetEpisodeOutput{
 		ID:             ep.ID,
 		Source:         ep.Source,
@@ -87,6 +93,18 @@ func (s *Server) auditEpisodeRead(ctx context.Context, id string, resultIDs []st
 		Action:      "read",
 		ResultIDs:   resultIDs,
 		ResultCount: len(resultIDs),
+	}); err != nil {
+		return fmt.Errorf("audit get_episode: %w", err)
+	}
+	return nil
+}
+
+func (s *Server) auditEpisodeDenied(ctx context.Context) error {
+	if err := s.store.AppendAudit(ctx, store.AuditEntry{
+		Actor:       "stdio",
+		Action:      "read_denied",
+		ResultIDs:   []string{},
+		ResultCount: 0,
 	}); err != nil {
 		return fmt.Errorf("audit get_episode: %w", err)
 	}

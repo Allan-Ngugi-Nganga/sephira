@@ -40,6 +40,10 @@ func internalError() error {
 	return &ToolError{Code: "internal", Message: "internal error"}
 }
 
+func scopeDenied(scope string) error {
+	return &ToolError{Code: "scope_denied", Message: fmt.Sprintf("scope %q is not granted", scope)}
+}
+
 func validScope(scope string) bool {
 	switch scope {
 	case "identity", "work", "voice", "preferences", "projects":
@@ -104,6 +108,12 @@ func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetC
 	}
 	if !validScope(scope) {
 		return out, invalidInput("scope must be one of identity, work, voice, preferences, projects")
+	}
+	if !s.granted()[scope] {
+		if aerr := s.auditDenied(ctx, "read_denied", scope, ""); aerr != nil {
+			return out, aerr
+		}
+		return out, scopeDenied(scope)
 	}
 	budget := in.BudgetTokens
 	if budget <= 0 {
@@ -208,6 +218,12 @@ type RememberOutput struct {
 // HandleRemember is the in-process entry point behind remember.
 func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (RememberOutput, error) {
 	out := RememberOutput{}
+	if !s.granted()["propose"] {
+		if aerr := s.auditDenied(ctx, "propose_denied", strings.TrimSpace(in.Scope), ""); aerr != nil {
+			return out, aerr
+		}
+		return out, scopeDenied("propose")
+	}
 	claim := strings.TrimSpace(in.Claim)
 	n := utf8.RuneCountInString(claim)
 	if n < minClaimRunes || n > maxClaimRunes {
@@ -216,6 +232,12 @@ func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (Remember
 	scope := strings.TrimSpace(in.Scope)
 	if !validScope(scope) {
 		return out, invalidInput("scope must be one of identity, work, voice, preferences, projects")
+	}
+	if !s.granted()[scope] {
+		if aerr := s.auditDenied(ctx, "propose_denied", scope, ""); aerr != nil {
+			return out, aerr
+		}
+		return out, scopeDenied(scope)
 	}
 	src := strings.TrimSpace(in.SourceEpisodeID)
 	if src == "" {
@@ -227,6 +249,14 @@ func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (Remember
 			return out, invalidInput("source_episode_id not found")
 		}
 		return out, internalError()
+	}
+	// A proposal must not read, quote-check or conflict against an episode the
+	// caller could not read itself.
+	if !s.granted()[ep.Scope] {
+		if aerr := s.auditDenied(ctx, "propose_denied", ep.Scope, ""); aerr != nil {
+			return out, aerr
+		}
+		return out, scopeDenied(ep.Scope)
 	}
 	key := strings.TrimSpace(in.Key)
 	if utf8.RuneCountInString(key) > maxKeyRunes {
