@@ -21,13 +21,14 @@ type GetEpisodeInput struct {
 // GetEpisodeOutput is the structured output for get_episode: the full episode
 // record, with text returned at full length.
 type GetEpisodeOutput struct {
-	ID             string `json:"id"`
-	Source         string `json:"source"`
-	Role           string `json:"role"`
-	Text           string `json:"text"`
-	TS             string `json:"ts"`
-	ConversationID string `json:"conversation_id"`
-	Project        string `json:"project"`
+	ID             string         `json:"id"`
+	Source         string         `json:"source"`
+	Role           string         `json:"role"`
+	Text           string         `json:"text"`
+	TS             string         `json:"ts"`
+	ConversationID string         `json:"conversation_id"`
+	Project        string         `json:"project"`
+	Commits        []store.Commit `json:"commits"`
 }
 
 func notFound(format string, args ...any) error {
@@ -63,6 +64,14 @@ func (s *Server) HandleGetEpisode(ctx context.Context, in GetEpisodeInput) (GetE
 		ConversationID: ep.ConversationID,
 		Project:        ep.Project,
 	}
+	commits, err := s.store.CommitsForEpisode(ctx, ep.ID)
+	if err != nil {
+		return GetEpisodeOutput{}, fmt.Errorf("get episode commits: %w", err)
+	}
+	if commits == nil {
+		commits = []store.Commit{}
+	}
+	out.Commits = commits
 	if err := s.auditEpisodeRead(ctx, id, []string{ep.ID}); err != nil {
 		return GetEpisodeOutput{}, err
 	}

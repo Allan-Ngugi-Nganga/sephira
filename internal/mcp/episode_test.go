@@ -68,6 +68,51 @@ func TestGetEpisodeFullTextAndAudit(t *testing.T) {
 	}
 }
 
+func TestGetEpisodeIncludesCommits(t *testing.T) {
+	srv, st, ctx := openFactsMCPTestStore(t)
+	ep, err := st.AddEpisode(ctx, store.Episode{
+		Source: "test",
+		Role:   "user",
+		TS:     time.Date(2026, 12, 15, 9, 12, 40, 0, time.UTC),
+		Text:   "episode with commits",
+	})
+	if err != nil {
+		t.Fatalf("add episode: %v", err)
+	}
+
+	out, err := srv.HandleGetEpisode(ctx, GetEpisodeInput{ID: ep.ID})
+	if err != nil {
+		t.Fatalf("get_episode: %v", err)
+	}
+	if out.Commits == nil || len(out.Commits) != 0 {
+		t.Fatalf("commits = %#v, want empty non-nil slice", out.Commits)
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("marshal output: %v", err)
+	}
+	if !strings.Contains(string(raw), `"commits":[]`) {
+		t.Fatalf("empty commits must encode as [], got %s", raw)
+	}
+
+	c := store.Commit{
+		Hash:    "abc123",
+		Repo:    "/tmp/repo",
+		TS:      "2026-12-15T09:13:00Z",
+		Subject: "feat: linked commit",
+	}
+	if err := st.LinkCommit(ctx, ep.ID, c); err != nil {
+		t.Fatalf("link commit: %v", err)
+	}
+	out, err = srv.HandleGetEpisode(ctx, GetEpisodeInput{ID: ep.ID})
+	if err != nil {
+		t.Fatalf("get_episode with commits: %v", err)
+	}
+	if len(out.Commits) != 1 || out.Commits[0] != c {
+		t.Fatalf("commits = %+v, want [%+v]", out.Commits, c)
+	}
+}
+
 func TestGetEpisodeInvalidInput(t *testing.T) {
 	srv, st, ctx := openFactsMCPTestStore(t)
 	for _, in := range []GetEpisodeInput{{ID: ""}, {ID: "   "}} {
