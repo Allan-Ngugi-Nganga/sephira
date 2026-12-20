@@ -16,7 +16,9 @@ Status: draft. Changes are additive until v1.0.
 
 Configuration on the server side: `SEPHIRA_DB` (path to SQLite file, default
 `~/.local/share/sephira/sephira.db`), `SEPHIRA_CAPTURE` (comma-separated source ids to
-enable at startup).
+enable at startup), `SEPHIRA_SCOPES` (granted scopes, comma or space separated; unset
+means all five read scopes plus `propose`), and for hybrid search `SEPHIRA_EMBED_URL`,
+`SEPHIRA_EMBED_MODEL`, optional `SEPHIRA_EMBED_API_KEY`.
 
 Versioning: the server reports `Implementation{Name: "sephira", Version: "0.x.y"}`.
 Tool names and field names are stable; new optional fields may be added in a minor
@@ -50,6 +52,13 @@ Every tool call is scoped; `scopes` in the input is optional and defaults to the
 token's granted scopes. Asking for a scope the token does not hold is
 `scope_denied` (section 6).
 
+Episodes carry a `scope` column. `sephira capture -scope <scope>` tags what it writes
+(default `work`, or `SEPHIRA_SCOPE`); episodes captured before v0.7.0 default to `work`.
+On stdio the granted set comes from `SEPHIRA_SCOPES` (unset grants everything).
+`search_memory` filters hits by the effective scopes, `get_context` requires the
+requested scope to be granted, `remember` requires `propose`, and `get_episode` answers
+`scope_denied` for an episode outside the granted set.
+
 ## 4. Tools
 
 All tools use typed input and structured output. Outputs include `isError` false and
@@ -73,6 +82,8 @@ Input:
   FTS5; punctuation never changes the parse.
 - `limit` default 5, maximum 20.
 - `since`/`until` optional.
+- `scopes` optional; defaults to the granted read scopes. Unknown or ungranted names fail
+  with `scope_denied`; hits come only from episodes whose scope is in the effective set.
 
 Output:
 
@@ -111,6 +122,7 @@ The "say who I am" call, used at the start of a conversation. No query.
 
 Input: `{"scope": "work", "subject": "current projects", "budget_tokens": 300}`.
 `scope` required; `subject` optional; `budget_tokens` default 300, maximum 2000.
+`scope_denied` if the scope is not in the granted set.
 
 Output:
 
@@ -168,6 +180,15 @@ still matches.
 
 Output: `{"proposal_id": "p_22a9", "status": "pending"}`. A proposal expires after 7
 days if unreviewed. Requires the `propose` scope.
+
+### 4.5 Redaction at capture
+
+Episodes pass through a redactor before they are hashed or stored. PEM private keys,
+AWS access key ids, GitHub tokens, OpenAI/Anthropic keys, Slack tokens, Google API
+keys, JWTs, Bearer tokens, credentials in URLs and secret key/value assignments become
+`[REDACTED:<kind>]` in the stored text, the FTS index and every read path
+(`search_memory`, `get_episode`, `sephira search`). Redaction is always on; rows
+stored before v0.7.0 are not rewritten.
 
 ## 5. OAuth 2.1 (v0.3)
 

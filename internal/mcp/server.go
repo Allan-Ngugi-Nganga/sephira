@@ -111,7 +111,7 @@ func (s *Server) effectiveScopes(requested []string) ([]string, error) {
 // retrieval is enabled when SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL are set.
 func NewServer(st *store.Store) *mcp.Server {
 	s := &Server{store: st, embedder: embed.FromEnv()}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.6.0"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.7.0"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
