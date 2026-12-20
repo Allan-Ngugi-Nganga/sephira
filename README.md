@@ -80,7 +80,8 @@ hermes: 0 new episodes
 | Claude Code adapter | verified on real message files from the `claude-code-log` corpus |
 | Gemini CLI | verified on a real chat file from a Gemini CLI fork (model-named message types) |
 | Codex, Cline, Roo Code, Cursor, Windsurf, OpenCode | synthetic fixtures only; real-file verification pending |
-| Scope filtering | accepted but not enforced yet (episodes have no scope column) |
+| Scope enforcement | episodes carry a `scope` (`sephira capture -scope`, default `work`); the MCP server's granted scopes come from `SEPHIRA_SCOPES` (unset grants all five + `propose`); results are filtered and out-of-scope calls fail with `scope_denied` |
+| Secret redaction | always on: keys, tokens, JWTs, bearer and URL credentials, `password=`-style pairs become `[REDACTED:<kind>]` before hashing, storing and FTS indexing; rows captured before v0.7.0 are not rewritten |
 | Hybrid search | FTS5 BM25 plus embeddings fused with RRF when `SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` point at an OpenAI-compatible endpoint; keyword-only otherwise |
 | Fact integrity | keyed facts carry immutable `fact_revisions`; a stale `expected_revision` is refused with error code `conflict`; `evidence_quote` is checked on read and stale/unverifiable facts are hidden from `get_context` |
 | Commit links | `sephira link` (also run after capture) links git commits within 2 minutes before to 20 minutes after an episode; `get_episode` returns them |
@@ -91,7 +92,7 @@ hermes: 0 new episodes
 sephira mcp
 sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
-               [-db path] [-checkpoint-dir dir]
+               [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
 sephira audit [-json] [-db path]
 sephira review [-db path] [accept <id> | reject <id>]
 sephira search [-db path] [-limit n] [-json] <query>
@@ -107,6 +108,8 @@ Hybrid search is opt-in: set `SEPHIRA_EMBED_URL` (OpenAI-compatible base URL, e.
 `http://localhost:11434/v1`), `SEPHIRA_EMBED_MODEL`, and optionally `SEPHIRA_EMBED_API_KEY`, then run
 `sephira index` once to embed existing episodes. `sephira link` attaches git commits to episodes
 from the episode's project directory.
+Scopes: `SEPHIRA_SCOPE` sets the default capture scope (also `-scope`), and `SEPHIRA_SCOPES`
+restricts what the MCP server may return (default: all five read scopes plus `propose`).
 
 `sephira doctor` prints where each capture source looks for history, whether that path
 exists and how many session files it holds — run it first when a capture reports zero.

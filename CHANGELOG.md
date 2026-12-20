@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
+### Added
+
+- Scope enforcement: `episodes.scope` (migration v7, default `work`), `sephira capture -scope`
+  with `SEPHIRA_SCOPE` fallback, scope filters on BM25, vector and hybrid search, and MCP
+  granted scopes from `SEPHIRA_SCOPES` (unset grants all five read scopes + `propose`).
+  `search_memory`, `get_context`, `remember` and `get_episode` return `scope_denied` for
+  anything outside the granted set, and `search_memory` audits the effective scopes.
+- Secret redaction: `internal/redact` (PEM private keys, AWS ids, GitHub/OpenAI/Anthropic/
+  Slack/Google tokens, JWTs, Bearer tokens, URL credentials, secret key/value pairs) applied
+  in `Store.AddEpisode` before hashing, storage and FTS indexing. Always on.
+
+### Changed
+
+- `Episode` and `Hit` carry `scope`; store search methods take a scope filter (nil = all).
+
 ## [0.6.0] - 2026-12-20
 
 ### Added
