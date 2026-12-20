@@ -196,8 +196,13 @@ func normalizeRole(s string) string {
 		return "user"
 	case "model", "assistant", "gemini":
 		return "assistant"
-	default:
+	case "", "info", "error", "warning", "system", "tool", "tool_result":
 		return ""
+	default:
+		// Gemini CLI forks that serve other models tag assistant messages with
+		// the model name (for example "qwen"); treat any other non-empty type
+		// as an assistant turn rather than dropping it.
+		return "assistant"
 	}
 }
 

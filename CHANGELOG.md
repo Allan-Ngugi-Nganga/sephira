@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-20
+
+### Fixed
+
+- Gemini adapter dropped assistant messages whose `type` was a model name (e.g.
+  `qwen`) used by Gemini CLI forks. Any non-empty type other than
+  info/error/warning/system/tool is now treated as an assistant turn. Verified on a
+  real fork chat file: 49 messages, 48 assistant turns captured (was 1/49).
+
 ## [0.5.0] - 2026-12-20
 
 ### Added

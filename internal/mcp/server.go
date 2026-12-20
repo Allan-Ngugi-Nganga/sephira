@@ -57,7 +57,7 @@ type Server struct {
 // NewServer builds an MCP server with the Sephira tools registered.
 func NewServer(st *store.Store) *mcp.Server {
 	s := &Server{store: st}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.5.0"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.5.1"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
