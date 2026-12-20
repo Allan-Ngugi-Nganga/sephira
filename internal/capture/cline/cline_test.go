@@ -32,7 +32,7 @@ func writeTask(t *testing.T, content string) string {
 func TestDefaultDirAndDetect(t *testing.T) {
 	dir := t.TempDir()
 	sub := filepath.Join(dir, "tasks")
-	t.Setenv("TETHER_CLINE_DIR", sub)
+	t.Setenv("SEPHIRA_CLINE_DIR", sub)
 
 	got, exists, err := Detect()
 	if err != nil {
@@ -131,7 +131,7 @@ func TestReadEmpty(t *testing.T) {
 }
 
 func TestDiscover(t *testing.T) {
-	t.Setenv("TETHER_CLINE_DIR", fixture(t, "tasks"))
+	t.Setenv("SEPHIRA_CLINE_DIR", fixture(t, "tasks"))
 	tasks, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
@@ -143,7 +143,7 @@ func TestDiscover(t *testing.T) {
 	if err != nil || len(tasks) != 0 {
 		t.Fatalf("Discover future = (%v, %v), want empty", tasks, err)
 	}
-	t.Setenv("TETHER_CLINE_DIR", filepath.Join(t.TempDir(), "does-not-exist"))
+	t.Setenv("SEPHIRA_CLINE_DIR", filepath.Join(t.TempDir(), "does-not-exist"))
 	tasks, err = Discover(time.Time{})
 	if err != nil || len(tasks) != 0 {
 		t.Fatalf("Discover missing = (%v, %v), want empty nil error", tasks, err)

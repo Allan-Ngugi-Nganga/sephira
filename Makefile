@@ -21,8 +21,8 @@ test:
 	$(GO) test ./...
 
 build:
-	@if [ ! -d cmd/tether ]; then echo "cmd/tether not created yet"; exit 0; fi; \
-	CGO_ENABLED=0 $(GO) build -ldflags="-s -w" -o bin/tether ./cmd/tether && echo "built bin/tether"
+	@if [ ! -d cmd/sephira ]; then echo "cmd/sephira not created yet"; exit 0; fi; \
+	CGO_ENABLED=0 $(GO) build -ldflags="-s -w" -o bin/sephira ./cmd/sephira && echo "built bin/sephira"
 
 lint:
 	@if command -v golangci-lint >/dev/null 2>&1; then \

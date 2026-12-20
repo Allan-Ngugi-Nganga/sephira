@@ -18,7 +18,7 @@ import (
 	_ "modernc.org/sqlite"
 )
 
-// Store is a handle to the local Tether database.
+// Store is a handle to the local Sephira database.
 type Store struct {
 	db   *sql.DB
 	path string
@@ -61,17 +61,17 @@ type AuditEntry struct {
 	Hash        string   `json:"hash"`
 }
 
-// DefaultPath returns the database path: TETHER_DB if set, otherwise
-// ~/.local/share/tether/tether.db.
+// DefaultPath returns the database path: SEPHIRA_DB if set, otherwise
+// ~/.local/share/sephira/sephira.db.
 func DefaultPath() (string, error) {
-	if p := os.Getenv("TETHER_DB"); p != "" {
+	if p := os.Getenv("SEPHIRA_DB"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("home dir: %w", err)
 	}
-	return filepath.Join(home, ".local", "share", "tether", "tether.db"), nil
+	return filepath.Join(home, ".local", "share", "sephira", "sephira.db"), nil
 }
 
 // Open opens (creating if needed) the database at path and applies migrations.

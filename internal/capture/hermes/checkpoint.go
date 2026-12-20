@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 // Checkpoint remembers the last imported message timestamp (REAL unix seconds)

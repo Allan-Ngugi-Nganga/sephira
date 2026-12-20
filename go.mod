@@ -1,4 +1,4 @@
-module tether
+module github.com/Allan-Ngugi-Nganga/sephira
 
 go 1.27.4
 

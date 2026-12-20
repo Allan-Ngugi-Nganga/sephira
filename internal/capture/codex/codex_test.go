@@ -9,7 +9,7 @@ import (
 const fixtureRel = "sessions/2025/06/12/rollout-2025-06-12T10-15-30-11111111-2222-3333-4444-555555555555.jsonl"
 
 func TestDiscover(t *testing.T) {
-	t.Setenv("TETHER_CODEX_DIR", "testdata")
+	t.Setenv("SEPHIRA_CODEX_DIR", "testdata")
 	files, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
@@ -29,7 +29,7 @@ func TestDiscover(t *testing.T) {
 		t.Fatalf("got %d files after future since, want 0", len(future))
 	}
 
-	t.Setenv("TETHER_CODEX_DIR", t.TempDir())
+	t.Setenv("SEPHIRA_CODEX_DIR", t.TempDir())
 	empty, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover missing: %v", err)
@@ -40,11 +40,11 @@ func TestDiscover(t *testing.T) {
 }
 
 func TestDetect(t *testing.T) {
-	t.Setenv("TETHER_CODEX_DIR", "testdata")
+	t.Setenv("SEPHIRA_CODEX_DIR", "testdata")
 	if _, exists, err := Detect(); err != nil || !exists {
 		t.Fatalf("Detect on testdata = exists %v err %v", exists, err)
 	}
-	t.Setenv("TETHER_CODEX_DIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("SEPHIRA_CODEX_DIR", filepath.Join(t.TempDir(), "missing"))
 	if _, exists, err := Detect(); err != nil || exists {
 		t.Fatalf("Detect on missing = exists %v err %v", exists, err)
 	}

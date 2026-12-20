@@ -66,7 +66,7 @@ func makeDB(t *testing.T) string {
 
 func TestDefaultDBAndDetect(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "nested", "state.db")
-	t.Setenv("TETHER_HERMES_DB", path)
+	t.Setenv("SEPHIRA_HERMES_DB", path)
 
 	got, exists, err := Detect()
 	if err != nil {
@@ -92,7 +92,7 @@ func TestDefaultDBAndDetect(t *testing.T) {
 
 func TestReadSession(t *testing.T) {
 	path := makeDB(t)
-	t.Setenv("TETHER_HERMES_DB", path)
+	t.Setenv("SEPHIRA_HERMES_DB", path)
 
 	eps, err := Read("s1")
 	if err != nil {
@@ -136,7 +136,7 @@ func TestReadSession(t *testing.T) {
 
 func TestDiscoverSince(t *testing.T) {
 	path := makeDB(t)
-	t.Setenv("TETHER_HERMES_DB", path)
+	t.Setenv("SEPHIRA_HERMES_DB", path)
 
 	all, err := Discover(time.Time{})
 	if err != nil {
@@ -163,7 +163,7 @@ func TestDiscoverSince(t *testing.T) {
 
 func TestCheckpointIdempotentImport(t *testing.T) {
 	path := makeDB(t)
-	t.Setenv("TETHER_HERMES_DB", path)
+	t.Setenv("SEPHIRA_HERMES_DB", path)
 
 	cp, err := OpenCheckpoint(filepath.Join(t.TempDir(), "checkpoint.json"))
 	if err != nil {

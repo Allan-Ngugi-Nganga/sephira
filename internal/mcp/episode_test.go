@@ -9,7 +9,7 @@ import (
 
 	sdkmcp "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func requireToolErrorCode(t *testing.T, err error, code string) {
@@ -36,7 +36,7 @@ func TestGetEpisodeFullTextAndAudit(t *testing.T) {
 		TS:             ts,
 		Text:           long,
 		ConversationID: "conv-1",
-		Project:        "tether",
+		Project:        "sephira",
 	})
 	if err != nil {
 		t.Fatalf("add episode: %v", err)
@@ -50,7 +50,7 @@ func TestGetEpisodeFullTextAndAudit(t *testing.T) {
 		t.Fatalf("full text not returned: got %d runes", len([]rune(out.Text)))
 	}
 	if out.ID != ep.ID || out.Source != "claude-code" || out.Role != "assistant" ||
-		out.TS != "2026-12-15T09:12:40Z" || out.ConversationID != "conv-1" || out.Project != "tether" {
+		out.TS != "2026-12-15T09:12:40Z" || out.ConversationID != "conv-1" || out.Project != "sephira" {
 		t.Fatalf("unexpected episode output: %+v", out)
 	}
 

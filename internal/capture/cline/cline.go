@@ -1,5 +1,5 @@
 // Package cline captures conversations stored by the Cline VS Code extension
-// under its globalStorage tasks directory (override with TETHER_CLINE_DIR).
+// under its globalStorage tasks directory (override with SEPHIRA_CLINE_DIR).
 package cline
 
 import (
@@ -10,8 +10,8 @@ import (
 	"runtime"
 	"time"
 
-	"tether/internal/capture/vscodetasks"
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/vscodetasks"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const (
@@ -21,10 +21,10 @@ const (
 	storageID = "saoudrizwan.claude-dev"
 )
 
-// DefaultDir returns the Cline tasks directory: TETHER_CLINE_DIR if set,
+// DefaultDir returns the Cline tasks directory: SEPHIRA_CLINE_DIR if set,
 // otherwise the VS Code globalStorage tasks path for this platform.
 func DefaultDir() (string, error) {
-	if p := os.Getenv("TETHER_CLINE_DIR"); p != "" {
+	if p := os.Getenv("SEPHIRA_CLINE_DIR"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()

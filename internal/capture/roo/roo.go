@@ -1,5 +1,5 @@
 // Package roo captures conversations stored by the Roo Code VS Code extension
-// under its globalStorage tasks directory (override with TETHER_ROO_DIR).
+// under its globalStorage tasks directory (override with SEPHIRA_ROO_DIR).
 package roo
 
 import (
@@ -10,8 +10,8 @@ import (
 	"runtime"
 	"time"
 
-	"tether/internal/capture/vscodetasks"
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/vscodetasks"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const (
@@ -21,10 +21,10 @@ const (
 	storageID = "rooveterinaryinc.roo-cline"
 )
 
-// DefaultDir returns the Roo Code tasks directory: TETHER_ROO_DIR if set,
+// DefaultDir returns the Roo Code tasks directory: SEPHIRA_ROO_DIR if set,
 // otherwise the VS Code globalStorage tasks path for this platform.
 func DefaultDir() (string, error) {
-	if p := os.Getenv("TETHER_ROO_DIR"); p != "" {
+	if p := os.Getenv("SEPHIRA_ROO_DIR"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()

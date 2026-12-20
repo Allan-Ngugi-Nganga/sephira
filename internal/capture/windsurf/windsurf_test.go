@@ -51,7 +51,7 @@ func chatJSON(convID string) string {
 func TestDefaultDirDetectAndEnvOverride(t *testing.T) {
 	dir := t.TempDir()
 	user := filepath.Join(dir, "User")
-	t.Setenv("TETHER_WINDSURF_DIR", user)
+	t.Setenv("SEPHIRA_WINDSURF_DIR", user)
 	got, exists, err := Detect()
 	if err != nil {
 		t.Fatalf("Detect: %v", err)
@@ -85,7 +85,7 @@ func TestReadSyntheticDB(t *testing.T) {
 		{key: "workbench.panel.chat.broken", value: `not valid json at all`},
 		{key: "workbench.panel.chat.missingrole", value: `{"messages":[{"text":"no role here"}]}`},
 	}, mtime)
-	t.Setenv("TETHER_WINDSURF_DIR", user)
+	t.Setenv("SEPHIRA_WINDSURF_DIR", user)
 
 	files, err := Discover(time.Time{})
 	if err != nil {
@@ -157,7 +157,7 @@ func TestCheckpointIdempotent(t *testing.T) {
 	makeDB(t, dbPath, []fixtureMsg{
 		{key: "aichat.chatdata", value: chatJSON("conv-1")},
 	}, mtime)
-	t.Setenv("TETHER_WINDSURF_DIR", user)
+	t.Setenv("SEPHIRA_WINDSURF_DIR", user)
 
 	cpPath := filepath.Join(t.TempDir(), "windsurf.checkpoint.json")
 	cp, err := OpenCheckpoint(cpPath)
@@ -181,7 +181,7 @@ func TestCheckpointIdempotent(t *testing.T) {
 	}
 
 	missing := filepath.Join(t.TempDir(), "nope")
-	t.Setenv("TETHER_WINDSURF_DIR", missing)
+	t.Setenv("SEPHIRA_WINDSURF_DIR", missing)
 	if files, err := Discover(time.Time{}); err != nil || len(files) != 0 {
 		t.Fatalf("Discover missing = (%v, %v), want empty nil error", files, err)
 	}

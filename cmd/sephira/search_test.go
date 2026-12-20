@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func seedSearchStore(t *testing.T, ctx context.Context, path string) string {

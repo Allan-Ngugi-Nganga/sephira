@@ -1,4 +1,4 @@
-// Package mcp exposes the Tether memory service as MCP tools over stdio.
+// Package mcp exposes the Sephira memory service as MCP tools over stdio.
 package mcp
 
 import (
@@ -13,7 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const (
@@ -54,10 +54,10 @@ type Server struct {
 	store *store.Store
 }
 
-// NewServer builds an MCP server with the Tether tools registered.
+// NewServer builds an MCP server with the Sephira tools registered.
 func NewServer(st *store.Store) *mcp.Server {
 	s := &Server{store: st}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "tether", Version: "0.3.0"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.4.0"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
