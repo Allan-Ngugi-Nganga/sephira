@@ -75,7 +75,7 @@ func (s *Store) PutEmbeddings(ctx context.Context, model string, ids []string, v
 // MissingEmbeddings returns up to limit episodes that have no vector for
 // model, oldest first. A limit <= 0 returns every missing episode.
 func (s *Store) MissingEmbeddings(ctx context.Context, model string, limit int) ([]Episode, error) {
-	query := `SELECT e.id, e.source, e.role, e.ts, e.text, e.conversation_id, e.project
+	query := `SELECT e.id, e.source, e.role, e.ts, e.text, e.conversation_id, e.project, e.scope
 		FROM episodes e
 		WHERE NOT EXISTS (
 			SELECT 1 FROM embeddings em WHERE em.episode_id = e.id AND em.model = ?
@@ -95,7 +95,7 @@ func (s *Store) MissingEmbeddings(ctx context.Context, model string, limit int) 
 	for rows.Next() {
 		var e Episode
 		var ts string
-		if err := rows.Scan(&e.ID, &e.Source, &e.Role, &ts, &e.Text, &e.ConversationID, &e.Project); err != nil {
+		if err := rows.Scan(&e.ID, &e.Source, &e.Role, &ts, &e.Text, &e.ConversationID, &e.Project, &e.Scope); err != nil {
 			return nil, fmt.Errorf("scan missing embedding: %w", err)
 		}
 		t, err := parseTS(ts)
@@ -138,14 +138,15 @@ func cosine(a, b []float32) float64 {
 
 // SearchVector scans the model's vectors in Go, skips rows whose dimension
 // differs from qvec, and returns up to limit hits ordered by cosine similarity.
-func (s *Store) SearchVector(ctx context.Context, model string, qvec []float32, limit int, since, until time.Time) ([]Hit, error) {
+// scopes filters episodes by scope; nil or empty means no filter.
+func (s *Store) SearchVector(ctx context.Context, model string, qvec []float32, limit int, since, until time.Time, scopes []string) ([]Hit, error) {
 	if len(qvec) == 0 {
 		return []Hit{}, nil
 	}
 	if limit <= 0 {
 		limit = 5
 	}
-	query := `SELECT e.id, e.text, e.source, e.role, e.ts, em.dim, em.vec
+	query := `SELECT e.id, e.text, e.source, e.role, e.ts, e.scope, em.dim, em.vec
 		FROM embeddings em JOIN episodes e ON e.id = em.episode_id
 		WHERE em.model = ?`
 	args := []any{model}
@@ -156,6 +157,10 @@ func (s *Store) SearchVector(ctx context.Context, model string, qvec []float32, 
 	if !until.IsZero() {
 		query += ` AND e.ts <= ?`
 		args = append(args, formatTS(until))
+	}
+	if clause, sargs := scopeClause("e.scope", scopes); clause != "" {
+		query += clause
+		args = append(args, sargs...)
 	}
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -171,7 +176,7 @@ func (s *Store) SearchVector(ctx context.Context, model string, qvec []float32, 
 		var h Hit
 		var dim int
 		var blob []byte
-		if err := rows.Scan(&h.EpisodeID, &h.Text, &h.Source, &h.Role, &h.TS, &dim, &blob); err != nil {
+		if err := rows.Scan(&h.EpisodeID, &h.Text, &h.Source, &h.Role, &h.TS, &h.Scope, &dim, &blob); err != nil {
 			return nil, fmt.Errorf("scan vector hit: %w", err)
 		}
 		if dim != len(qvec) {
@@ -210,13 +215,14 @@ func (s *Store) SearchVector(ctx context.Context, model string, qvec []float32, 
 
 // SearchHybrid fuses the FTS (BM25) leg and the vector leg with Reciprocal
 // Rank Fusion (k=60). When qvec is nil or the model has no vectors, the BM25
-// result is returned unchanged.
-func (s *Store) SearchHybrid(ctx context.Context, query string, qvec []float32, model string, limit int, since, until time.Time) ([]Hit, error) {
+// result is returned unchanged. scopes filters both legs; nil or empty means
+// no filter.
+func (s *Store) SearchHybrid(ctx context.Context, query string, qvec []float32, model string, limit int, since, until time.Time, scopes []string) ([]Hit, error) {
 	if limit <= 0 {
 		limit = 5
 	}
 	if len(qvec) == 0 {
-		hits, _, err := s.searchN(ctx, query, limit, since, until)
+		hits, _, err := s.searchN(ctx, query, limit, since, until, scopes)
 		return hits, err
 	}
 	has, err := s.hasModel(ctx, model)
@@ -224,14 +230,14 @@ func (s *Store) SearchHybrid(ctx context.Context, query string, qvec []float32, 
 		return nil, err
 	}
 	if !has {
-		hits, _, err := s.searchN(ctx, query, limit, since, until)
+		hits, _, err := s.searchN(ctx, query, limit, since, until, scopes)
 		return hits, err
 	}
-	ftsHits, _, err := s.searchN(ctx, query, 100, since, until)
+	ftsHits, _, err := s.searchN(ctx, query, 100, since, until, scopes)
 	if err != nil {
 		return nil, err
 	}
-	vecHits, err := s.SearchVector(ctx, model, qvec, 100, since, until)
+	vecHits, err := s.SearchVector(ctx, model, qvec, 100, since, until, scopes)
 	if err != nil {
 		return nil, err
 	}

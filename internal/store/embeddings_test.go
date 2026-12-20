@@ -61,7 +61,7 @@ func TestSearchVectorSkipsWrongDim(t *testing.T) {
 		[][]float32{{1, 0, 0}, {1, 0}}); err != nil {
 		t.Fatalf("put: %v", err)
 	}
-	hits, err := st.SearchVector(ctx, testModel, []float32{1, 0, 0}, 10, time.Time{}, time.Time{})
+	hits, err := st.SearchVector(ctx, testModel, []float32{1, 0, 0}, 10, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("vector search: %v", err)
 	}
@@ -72,7 +72,7 @@ func TestSearchVectorSkipsWrongDim(t *testing.T) {
 		t.Fatalf("score = %v, want (0,1]", hits[0].Score)
 	}
 	// Empty query vector returns nothing.
-	hits, err = st.SearchVector(ctx, testModel, nil, 10, time.Time{}, time.Time{})
+	hits, err = st.SearchVector(ctx, testModel, nil, 10, time.Time{}, time.Time{}, nil)
 	if err != nil || len(hits) != 0 {
 		t.Fatalf("nil qvec hits = %+v, err=%v", hits, err)
 	}
@@ -86,7 +86,7 @@ func TestSearchHybridVectorOnlyHit(t *testing.T) {
 		t.Fatalf("put: %v", err)
 	}
 	// FTS finds nothing for "zebra"; the vector leg still returns the episode.
-	hits, err := st.SearchHybrid(ctx, "zebra", []float32{1, 0, 0}, testModel, 5, time.Time{}, time.Time{})
+	hits, err := st.SearchHybrid(ctx, "zebra", []float32{1, 0, 0}, testModel, 5, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("hybrid: %v", err)
 	}
@@ -108,7 +108,7 @@ func TestSearchHybridRRFRanksBothAboveOne(t *testing.T) {
 	}
 	// FTS ranks a first (a has the term early, b also matches); vector ranks b
 	// first and a second. b is ranked by both and must come first.
-	hits, err := st.SearchHybrid(ctx, "needle", []float32{1, 0, 0}, testModel, 10, time.Time{}, time.Time{})
+	hits, err := st.SearchHybrid(ctx, "needle", []float32{1, 0, 0}, testModel, 10, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("hybrid: %v", err)
 	}
@@ -143,18 +143,18 @@ func TestSearchHybridFallsBackToBM25(t *testing.T) {
 	st := openTestStore(t)
 	ctx := context.Background()
 	ep := addTestEpisode(t, st, "the needle is here")
-	want, _, err := st.Search(ctx, "needle", 5, time.Time{}, time.Time{})
+	want, _, err := st.Search(ctx, "needle", 5, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("search: %v", err)
 	}
 
 	// nil qvec -> unchanged BM25.
-	hits, err := st.SearchHybrid(ctx, "needle", nil, testModel, 5, time.Time{}, time.Time{})
+	hits, err := st.SearchHybrid(ctx, "needle", nil, testModel, 5, time.Time{}, time.Time{}, nil)
 	if err != nil || len(hits) != len(want) || hits[0].EpisodeID != ep.ID || hits[0].Score != want[0].Score {
 		t.Fatalf("nil qvec hybrid = %+v, err=%v, want %+v", hits, err, want)
 	}
 	// Non-nil qvec but no vectors stored for the model -> unchanged BM25.
-	hits, err = st.SearchHybrid(ctx, "needle", []float32{1, 0}, testModel, 5, time.Time{}, time.Time{})
+	hits, err = st.SearchHybrid(ctx, "needle", []float32{1, 0}, testModel, 5, time.Time{}, time.Time{}, nil)
 	if err != nil || len(hits) != len(want) || hits[0].Score != want[0].Score {
 		t.Fatalf("no-vector hybrid = %+v, err=%v, want %+v", hits, err, want)
 	}

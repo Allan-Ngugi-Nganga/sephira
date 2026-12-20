@@ -10,6 +10,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -29,7 +30,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
 }
 
 func main() {
@@ -90,10 +91,24 @@ func defaultCheckpointDir() (string, error) {
 	return filepath.Join(home, ".local", "share", "sephira"), nil
 }
 
+func validCaptureScope(scope string) bool {
+	switch scope {
+	case "identity", "work", "voice", "preferences", "projects":
+		return true
+	default:
+		return false
+	}
+}
+
 func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("capture", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all")
+	scopeDefault := strings.TrimSpace(os.Getenv("SEPHIRA_SCOPE"))
+	if scopeDefault == "" {
+		scopeDefault = "work"
+	}
+	scope := fs.String("scope", scopeDefault, "episode scope: identity|work|voice|preferences|projects (default SEPHIRA_SCOPE else work)")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
 	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/sephira)")
 	if err := fs.Parse(args); err != nil {
@@ -103,6 +118,10 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	case "claude-code", "codex", "cursor", "gemini", "hermes", "cline", "roo", "windsurf", "opencode", "all":
 	default:
 		return fmt.Errorf("unknown source %q (want claude-code, codex, cursor, gemini, hermes, cline, roo, windsurf, opencode or all)", *source)
+	}
+	captureScope := strings.TrimSpace(*scope)
+	if !validCaptureScope(captureScope) {
+		return fmt.Errorf("unknown scope %q (want identity, work, voice, preferences or projects)", *scope)
 	}
 	path := *dbPath
 	if path == "" {
@@ -125,10 +144,11 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("open store: %w", err)
 	}
 	defer st.Close()
+	fmt.Fprintf(out, "scope: %s\n", captureScope)
 
 	sources := []struct {
 		name string
-		run  func(context.Context, *store.Store, string) (int, error)
+		run  func(context.Context, *store.Store, string, string) (int, error)
 	}{
 		{"claude-code", captureClaudeCode},
 		{"codex", captureCodex},
@@ -145,7 +165,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		if *source != "all" && *source != src.name {
 			continue
 		}
-		n, err := src.run(ctx, st, dir)
+		n, err := src.run(ctx, st, dir, captureScope)
 		if err != nil {
 			if *source != "all" {
 				return fmt.Errorf("capture %s: %w", src.name, err)
@@ -205,7 +225,7 @@ func runLink(ctx context.Context, args []string, out io.Writer) error {
 	return nil
 }
 
-func captureCodex(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureCodex(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := codex.OpenCheckpoint(filepath.Join(dir, "codex.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -221,6 +241,7 @@ func captureCodex(ctx context.Context, st *store.Store, dir string) (int, error)
 			return total, err
 		}
 		for _, e := range eps {
+			e.Scope = scope
 			if _, err := st.AddEpisode(ctx, e); err != nil {
 				return total, err
 			}
@@ -233,7 +254,7 @@ func captureCodex(ctx context.Context, st *store.Store, dir string) (int, error)
 	return total, nil
 }
 
-func captureGemini(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureGemini(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := gemini.OpenCheckpoint(filepath.Join(dir, "gemini.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -249,6 +270,7 @@ func captureGemini(ctx context.Context, st *store.Store, dir string) (int, error
 			return total, err
 		}
 		for _, e := range eps {
+			e.Scope = scope
 			if _, err := st.AddEpisode(ctx, e); err != nil {
 				return total, err
 			}
@@ -261,7 +283,7 @@ func captureGemini(ctx context.Context, st *store.Store, dir string) (int, error
 	return total, nil
 }
 
-func captureClaudeCode(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureClaudeCode(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := claudecode.OpenCheckpoint(filepath.Join(dir, "claude-code.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -277,6 +299,7 @@ func captureClaudeCode(ctx context.Context, st *store.Store, dir string) (int, e
 			return total, err
 		}
 		for _, e := range eps {
+			e.Scope = scope
 			if _, err := st.AddEpisode(ctx, e); err != nil {
 				return total, err
 			}
@@ -289,7 +312,7 @@ func captureClaudeCode(ctx context.Context, st *store.Store, dir string) (int, e
 	return total, nil
 }
 
-func captureHermes(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureHermes(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := hermes.OpenCheckpoint(filepath.Join(dir, "hermes.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -311,6 +334,7 @@ func captureHermes(ctx context.Context, st *store.Store, dir string) (int, error
 			if hadPrev && ts <= prev {
 				continue
 			}
+			e.Scope = scope
 			if _, err := st.AddEpisode(ctx, e); err != nil {
 				return total, err
 			}
@@ -329,7 +353,7 @@ func captureHermes(ctx context.Context, st *store.Store, dir string) (int, error
 	return total, nil
 }
 
-func captureCursor(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureCursor(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := cursor.OpenCheckpoint(filepath.Join(dir, "cursor.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -338,10 +362,10 @@ func captureCursor(ctx context.Context, st *store.Store, dir string) (int, error
 	if err != nil {
 		return 0, err
 	}
-	return importTasks(ctx, st, cp.Import, dbs)
+	return importTasks(ctx, st, cp.Import, dbs, scope)
 }
 
-func captureCline(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureCline(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := cline.OpenCheckpoint(filepath.Join(dir, "cline.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -350,10 +374,10 @@ func captureCline(ctx context.Context, st *store.Store, dir string) (int, error)
 	if err != nil {
 		return 0, err
 	}
-	return importTasks(ctx, st, cp.Import, tasks)
+	return importTasks(ctx, st, cp.Import, tasks, scope)
 }
 
-func captureRoo(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureRoo(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := roo.OpenCheckpoint(filepath.Join(dir, "roo.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -362,10 +386,10 @@ func captureRoo(ctx context.Context, st *store.Store, dir string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return importTasks(ctx, st, cp.Import, tasks)
+	return importTasks(ctx, st, cp.Import, tasks, scope)
 }
 
-func captureWindsurf(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureWindsurf(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := windsurf.OpenCheckpoint(filepath.Join(dir, "windsurf.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -374,10 +398,10 @@ func captureWindsurf(ctx context.Context, st *store.Store, dir string) (int, err
 	if err != nil {
 		return 0, err
 	}
-	return importTasks(ctx, st, cp.Import, dbs)
+	return importTasks(ctx, st, cp.Import, dbs, scope)
 }
 
-func captureOpenCode(ctx context.Context, st *store.Store, dir string) (int, error) {
+func captureOpenCode(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
 	cp, err := opencode.OpenCheckpoint(filepath.Join(dir, "opencode.checkpoint.json"))
 	if err != nil {
 		return 0, err
@@ -386,10 +410,10 @@ func captureOpenCode(ctx context.Context, st *store.Store, dir string) (int, err
 	if err != nil {
 		return 0, err
 	}
-	return importTasks(ctx, st, cp.Import, dbs)
+	return importTasks(ctx, st, cp.Import, dbs, scope)
 }
 
-func importTasks(ctx context.Context, st *store.Store, importTask func(string) ([]store.Episode, error), tasks []string) (int, error) {
+func importTasks(ctx context.Context, st *store.Store, importTask func(string) ([]store.Episode, error), tasks []string, scope string) (int, error) {
 	total := 0
 	for _, task := range tasks {
 		eps, err := importTask(task)
@@ -397,6 +421,7 @@ func importTasks(ctx context.Context, st *store.Store, importTask func(string) (
 			return total, err
 		}
 		for _, e := range eps {
+			e.Scope = scope
 			if _, err := st.AddEpisode(ctx, e); err != nil {
 				return total, err
 			}
