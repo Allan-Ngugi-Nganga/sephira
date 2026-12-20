@@ -1,5 +1,5 @@
 // Package hermes captures conversations stored in Hermes' local SQLite state
-// database (default ~/state.db, override with TETHER_HERMES_DB).
+// database (default ~/state.db, override with SEPHIRA_HERMES_DB).
 package hermes
 
 import (
@@ -17,7 +17,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const (
@@ -25,11 +25,11 @@ const (
 	Source = "hermes"
 )
 
-// DefaultDB returns the Hermes state database path: TETHER_HERMES_DB if set,
+// DefaultDB returns the Hermes state database path: SEPHIRA_HERMES_DB if set,
 // otherwise $HERMES_HOME/state.db (then ~/state.db, then the host's
 // /opt/data/state.db when present).
 func DefaultDB() (string, error) {
-	if p := os.Getenv("TETHER_HERMES_DB"); p != "" {
+	if p := os.Getenv("SEPHIRA_HERMES_DB"); p != "" {
 		return p, nil
 	}
 	if h := os.Getenv("HERMES_HOME"); h != "" {

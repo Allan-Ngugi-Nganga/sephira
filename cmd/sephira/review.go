@@ -7,7 +7,7 @@ import (
 	"io"
 	"strings"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func runReview(ctx context.Context, args []string, out io.Writer) error {
@@ -62,7 +62,7 @@ func runReview(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("unknown review action %q (want accept or reject)", action)
 	}
 	if len(pos) != 2 {
-		return fmt.Errorf("usage: tether review [accept <id> | reject <id>]")
+		return fmt.Errorf("usage: sephira review [accept <id> | reject <id>]")
 	}
 	id := pos[1]
 	switch action {

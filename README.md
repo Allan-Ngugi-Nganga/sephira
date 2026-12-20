@@ -1,4 +1,4 @@
-# tether
+# sephira
 
 [![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg)](go.mod)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
@@ -7,7 +7,7 @@
 
 Every coding agent starts by not knowing you. You re-explain your stack, your
 decisions, the brief you gave the other agent this morning, and what each one
-learns stays locked inside it. tether captures the conversations that Claude Code,
+learns stays locked inside it. sephira captures the conversations that Claude Code,
 Cursor, Codex, Hermes and the rest already write to disk, keeps them in one local
 store, and hands any MCP client a scoped slice of it, with an audit trail and a way
 to revoke.
@@ -19,29 +19,29 @@ still fixture-only.
 ## Try it in a minute
 
 ```sh
-make build                                       # static binary, no CGO, -> bin/tether
-bin/tether capture -source all -db ./tether.db   # import what is on this machine
+make build                                       # static binary, no CGO, -> bin/sephira
+bin/sephira capture -source all -db ./sephira.db   # import what is on this machine
 ```
 
 Prebuilt binaries for Linux, macOS and Windows are on the
-[Releases](https://github.com/Allan-Ngugi-Nganga/tether/releases) page. They are
+[Releases](https://github.com/Allan-Ngugi-Nganga/sephira/releases) page. They are
 unsigned, so on macOS clear the quarantine flag once after downloading:
 
 ```sh
-xattr -d com.apple.quarantine ./tether
+xattr -d com.apple.quarantine ./sephira
 ```
 
 Connect it to any MCP client. Claude Code:
 
 ```sh
-claude mcp add tether -e TETHER_DB=$PWD/tether.db -- $PWD/bin/tether mcp
+claude mcp add sephira -e SEPHIRA_DB=$PWD/sephira.db -- $PWD/bin/sephira mcp
 ```
 
 Cursor (`mcp.json`):
 
 ```json
-{"mcpServers": {"tether": {"command": "/abs/path/bin/tether", "args": ["mcp"],
-                            "env": {"TETHER_DB": "/abs/path/tether.db"}}}}
+{"mcpServers": {"sephira": {"command": "/abs/path/bin/sephira", "args": ["mcp"],
+                            "env": {"SEPHIRA_DB": "/abs/path/sephira.db"}}}}
 ```
 
 Then, in a fresh chat with no prior context, ask: *"what am I working on?"* The
@@ -50,9 +50,9 @@ agent calls `search_memory` and answers from what you said in another agent.
 A real run from this machine (Hermes history):
 
 ```
-$ bin/tether capture -source hermes -db ./tether.db
+$ bin/sephira capture -source hermes -db ./sephira.db
 hermes: 6456 new episodes
-$ bin/tether capture -source hermes -db ./tether.db
+$ bin/sephira capture -source hermes -db ./sephira.db
 hermes: 0 new episodes
 ```
 
@@ -64,8 +64,8 @@ hermes: 0 new episodes
   to the episode they came from. Agents propose facts; only you accept them.
 - *Serve*: an MCP server over stdio with `search_memory`, `get_context` and
   `remember`, with an audit row for every call.
-- *Control*: `tether review` lists pending proposals and accepts or rejects them;
-  `tether audit -json` shows every read.
+- *Control*: `sephira review` lists pending proposals and accepts or rejects them;
+  `sephira audit -json` shows every read.
 
 ## What works today
 
@@ -75,7 +75,7 @@ hermes: 0 new episodes
 | MCP stdio server: `search_memory` | working, tested end to end |
 | `get_context`, `remember` (proposals) | working, tested |
 | Audit table, SHA-256 hash chain | working; every search, get_context and remember writes a row |
-| `tether capture`, `tether audit`, `tether review` | working |
+| `sephira capture`, `sephira audit`, `sephira review` | working |
 | Hermes adapter | verified on real data: 6,456 episodes from `state.db` |
 | Claude Code adapter | verified on real message files from the `claude-code-log` corpus |
 | Codex, Gemini CLI, Cline, Roo Code, Cursor, Windsurf, OpenCode | synthetic fixtures only; real-file verification pending |
@@ -85,18 +85,18 @@ hermes: 0 new episodes
 ## Commands
 
 ```
-tether mcp
-tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
+sephira mcp
+sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
                [-db path] [-checkpoint-dir dir]
-tether audit [-json] [-db path]
-tether review [-db path] [accept <id> | reject <id>]
-tether search [-db path] [-limit n] [-json] <query>
+sephira audit [-json] [-db path]
+sephira review [-db path] [accept <id> | reject <id>]
+sephira search [-db path] [-limit n] [-json] <query>
 ```
 
-Defaults: database `~/.local/share/tether/tether.db` (or `TETHER_DB`), checkpoints in
-`~/.local/share/tether/`. Adapter paths can be overridden with `TETHER_CLAUDE_DIR`,
-`TETHER_CODEX_DIR`, `TETHER_GEMINI_DIR`, `TETHER_CURSOR_DIR`, `TETHER_WINDSURF_DIR`,
-`TETHER_HERMES_DB`, `TETHER_OPENCODE_DB`, `TETHER_CLINE_DIR`, `TETHER_ROO_DIR`.
+Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkpoints in
+`~/.local/share/sephira/`. Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
+`SEPHIRA_CODEX_DIR`, `SEPHIRA_GEMINI_DIR`, `SEPHIRA_CURSOR_DIR`, `SEPHIRA_WINDSURF_DIR`,
+`SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`.
 
 ## Docs
 

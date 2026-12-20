@@ -7,11 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-20
+
+### Changed
+
+- Renamed the project to Sephira: repository `Allan-Ngugi-Nganga/sephira`, Go module
+  `github.com/Allan-Ngugi-Nganga/sephira`, CLI binary `sephira`, environment variables
+  with the `SEPHIRA_` prefix, default database `~/.local/share/sephira/sephira.db`, MCP
+  server name `sephira`. No functional changes.
+
 ## [0.3.0] - 2026-12-20
 
 ### Added
 
-- `tether search` CLI subcommand with `-limit`, `-json` and an audit row per search.
+- `sephira search` CLI subcommand with `-limit`, `-json` and an audit row per search.
 - README notes for prebuilt Releases binaries and the macOS quarantine step.
 
 ## [0.2.0] - 2026-12-16
@@ -24,10 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - MCP tool `remember` for fact proposals.
 - MCP tool `get_episode`.
 - Audit table with a SHA-256 hash chain over every read and proposal.
-- `tether capture` CLI.
+- `sephira capture` CLI.
 - Capture adapters: Hermes, Claude Code, Codex, Gemini CLI, Cline, Roo Code,
   Cursor, Windsurf, OpenCode.
-- `tether review` CLI to accept or reject pending proposals.
+- `sephira review` CLI to accept or reject pending proposals.
 
 ## [0.1.0] - 2026-11-11
 
@@ -36,5 +45,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Design documents: problem, design, protocol, capture matrix and roadmap.
 - Protocol contract for tools, scopes, errors and token model.
 
-[0.2.0]: https://github.com/Allan-Ngugi-Nganga/tether/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/Allan-Ngugi-Nganga/tether/releases/tag/v0.1.0
+[0.2.0]: https://github.com/Allan-Ngugi-Nganga/sephira/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Allan-Ngugi-Nganga/sephira/releases/tag/v0.1.0

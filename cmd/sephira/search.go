@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 // searchSnippetMaxRunes matches the snippet cap used by the search_memory MCP
@@ -34,7 +34,7 @@ func runSearch(ctx context.Context, args []string, out io.Writer) error {
 	}
 	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if query == "" {
-		return errors.New("usage: tether search [-db path] [-limit n] [-json] <query>")
+		return errors.New("usage: sephira search [-db path] [-limit n] [-json] <query>")
 	}
 	path := *dbPath
 	if path == "" {

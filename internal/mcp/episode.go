@@ -10,7 +10,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 // GetEpisodeInput is the typed input for get_episode.

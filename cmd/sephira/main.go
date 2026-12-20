@@ -1,4 +1,4 @@
-// Command tether is the local-first memory service entry point.
+// Command sephira is the local-first memory service entry point.
 package main
 
 import (
@@ -14,21 +14,21 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"tether/internal/capture/claudecode"
-	"tether/internal/capture/cline"
-	"tether/internal/capture/codex"
-	"tether/internal/capture/cursor"
-	"tether/internal/capture/gemini"
-	"tether/internal/capture/hermes"
-	"tether/internal/capture/opencode"
-	"tether/internal/capture/roo"
-	"tether/internal/capture/windsurf"
-	"tether/internal/mcp"
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/claudecode"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/cline"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/codex"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/cursor"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/gemini"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/hermes"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/opencode"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/roo"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/windsurf"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/mcp"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tether mcp | tether capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | tether audit [-json] [-db path] | tether review [-db path] [accept <id> | reject <id>] | tether search [-db path] [-limit n] [-json] <query>")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query>")
 }
 
 func main() {
@@ -80,7 +80,7 @@ func defaultCheckpointDir() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("home dir: %w", err)
 	}
-	return filepath.Join(home, ".local", "share", "tether"), nil
+	return filepath.Join(home, ".local", "share", "sephira"), nil
 }
 
 func runCapture(ctx context.Context, args []string, out io.Writer) error {
@@ -88,7 +88,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	fs.SetOutput(io.Discard)
 	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
-	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/tether)")
+	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/sephira)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

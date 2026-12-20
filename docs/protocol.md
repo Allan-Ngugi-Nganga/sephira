@@ -1,6 +1,6 @@
 # Protocol
 
-The contract between an MCP client and the tether server. v0.1 is stdio only;
+The contract between an MCP client and the sephira server. v0.1 is stdio only;
 HTTP with OAuth arrives in v0.3. Anything not written here is not part of the
 contract.
 
@@ -8,17 +8,17 @@ Status: draft. Changes are additive until v1.0.
 
 ## 1. Transports
 
-- *v0.1 — stdio.* The client launches `tether mcp` as a child process. The server
+- *v0.1 — stdio.* The client launches `sephira mcp` as a child process. The server
   opens the SQLite store and serves tools over newline-delimited JSON-RPC. One
   process per client session.
 - *v0.3 — Streamable HTTP.* `POST /mcp` on the same origin as the OAuth endpoints,
   required Bearer token. Stateless request handling; the session id is not stored.
 
-Configuration on the server side: `TETHER_DB` (path to SQLite file, default
-`~/.local/share/tether/tether.db`), `TETHER_CAPTURE` (comma-separated source ids to
+Configuration on the server side: `SEPHIRA_DB` (path to SQLite file, default
+`~/.local/share/sephira/sephira.db`), `SEPHIRA_CAPTURE` (comma-separated source ids to
 enable at startup).
 
-Versioning: the server reports `Implementation{Name: "tether", Version: "0.x.y"}`.
+Versioning: the server reports `Implementation{Name: "sephira", Version: "0.x.y"}`.
 Tool names and field names are stable; new optional fields may be added in a minor
 version; removing or renaming a field is a major version. Clients must ignore
 unknown fields.
@@ -165,9 +165,9 @@ Access token: JWT, EdDSA, lifetime 15 minutes. Claims:
 
 ```json
 {
-  "iss": "https://tether.example",
+  "iss": "https://sephira.example",
   "sub": "usr_01",
-  "aud": "https://tether.example/mcp",
+  "aud": "https://sephira.example/mcp",
   "client_id": "cli_9f2",
   "scope": "read:work read:projects",
   "grant_id": "gnt_5c1",
@@ -220,14 +220,14 @@ start returns a compact context card.
 Every tool call writes one row, whether or not it returned results:
 `{seq, ts, actor, action, scope, query_hash, result_ids, result_count, prev_hash, hash}`.
 `hash` is SHA-256 over the canonical JSON of the row with `prev_hash` prepended.
-Rows are append-only; export with `tether audit --json`. Deletion is recorded as an
+Rows are append-only; export with `sephira audit --json`. Deletion is recorded as an
 event without content.
 
 ## 9. Client configuration
 
-- Claude Code: `claude mcp add tether -- tether mcp`
-- Cursor: `mcp.json` → `{"mcpServers": {"tether": {"command": "tether", "args": ["mcp"]}}}`
-- Codex CLI: `config.toml` → `[mcp_servers.tether]` with `command = "tether"`,
+- Claude Code: `claude mcp add sephira -- sephira mcp`
+- Cursor: `mcp.json` → `{"mcpServers": {"sephira": {"command": "sephira", "args": ["mcp"]}}}`
+- Codex CLI: `config.toml` → `[mcp_servers.sephira]` with `command = "sephira"`,
   `args = ["mcp"]`
 - Hermes: MCP server entry with the same command and args
 

@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 // Checkpoint remembers the file size already imported for each chat file and

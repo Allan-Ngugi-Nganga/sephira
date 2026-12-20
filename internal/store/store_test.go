@@ -13,7 +13,7 @@ import (
 
 func openTestStore(t *testing.T) *Store {
 	t.Helper()
-	st, err := Open(context.Background(), filepath.Join(t.TempDir(), "tether.db"))
+	st, err := Open(context.Background(), filepath.Join(t.TempDir(), "sephira.db"))
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -31,7 +31,7 @@ func TestEpisodeRoundTrip(t *testing.T) {
 		TS:             ts,
 		Text:           "Keep the retention dashboard read-only for managers.",
 		ConversationID: "c_1",
-		Project:        "tether",
+		Project:        "sephira",
 	}
 	out, err := st.AddEpisode(ctx, in)
 	if err != nil {

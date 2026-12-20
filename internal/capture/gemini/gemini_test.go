@@ -10,7 +10,7 @@ import (
 const sessionFixture = "tmp/abc123/chats/session-one.json"
 
 func TestDiscover(t *testing.T) {
-	t.Setenv("TETHER_GEMINI_DIR", "testdata")
+	t.Setenv("SEPHIRA_GEMINI_DIR", "testdata")
 	files, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover: %v", err)
@@ -25,7 +25,7 @@ func TestDiscover(t *testing.T) {
 	if len(future) != 0 {
 		t.Fatalf("got %d files after future since, want 0", len(future))
 	}
-	t.Setenv("TETHER_GEMINI_DIR", t.TempDir())
+	t.Setenv("SEPHIRA_GEMINI_DIR", t.TempDir())
 	empty, err := Discover(time.Time{})
 	if err != nil {
 		t.Fatalf("Discover missing: %v", err)
@@ -36,11 +36,11 @@ func TestDiscover(t *testing.T) {
 }
 
 func TestDetect(t *testing.T) {
-	t.Setenv("TETHER_GEMINI_DIR", "testdata")
+	t.Setenv("SEPHIRA_GEMINI_DIR", "testdata")
 	if _, exists, err := Detect(); err != nil || !exists {
 		t.Fatalf("Detect on testdata = exists %v err %v", exists, err)
 	}
-	t.Setenv("TETHER_GEMINI_DIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("SEPHIRA_GEMINI_DIR", filepath.Join(t.TempDir(), "missing"))
 	if _, exists, err := Detect(); err != nil || exists {
 		t.Fatalf("Detect on missing = exists %v err %v", exists, err)
 	}

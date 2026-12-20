@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 // Entry tracks one state.vscdb file's size, mtime, newest imported timestamp

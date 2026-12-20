@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 func seedReviewStore(t *testing.T, ctx context.Context, path string) (string, string) {

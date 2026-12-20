@@ -1,5 +1,5 @@
 // Package cursor captures conversations stored by Cursor in SQLite
-// state.vscdb files (override the User directory with TETHER_CURSOR_DIR).
+// state.vscdb files (override the User directory with SEPHIRA_CURSOR_DIR).
 package cursor
 
 import (
@@ -18,17 +18,17 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"tether/internal/store"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
 const Source = "cursor"
 
 var chatKeyHints = []string{"aichat", "chatdata", "composer", "bubble", "chat"}
 
-// DefaultDir returns the Cursor User directory: TETHER_CURSOR_DIR if set,
+// DefaultDir returns the Cursor User directory: SEPHIRA_CURSOR_DIR if set,
 // otherwise the platform default.
 func DefaultDir() (string, error) {
-	if p := os.Getenv("TETHER_CURSOR_DIR"); p != "" {
+	if p := os.Getenv("SEPHIRA_CURSOR_DIR"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()
