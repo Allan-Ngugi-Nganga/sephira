@@ -16,6 +16,8 @@ import (
 	"time"
 
 	_ "modernc.org/sqlite"
+
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/redact"
 )
 
 // Store is a handle to the local Sephira database.
@@ -326,6 +328,9 @@ func (s *Store) AddEpisode(ctx context.Context, e Episode) (Episode, error) {
 	if e.Scope == "" {
 		e.Scope = "work"
 	}
+	// One choke point: redact before hashing, storing and FTS indexing so the
+	// content id, stored text and search index all agree.
+	e.Text = redact.Text(e.Text)
 	if e.ID == "" {
 		e.ID = episodeID(e)
 	}
