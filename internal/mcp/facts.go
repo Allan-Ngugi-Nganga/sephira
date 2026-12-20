@@ -21,6 +21,7 @@ const (
 	charsPerToken       = 4
 	minClaimRunes       = 6
 	maxClaimRunes       = 300
+	maxKeyRunes         = 64
 )
 
 // ToolError is an MCP tool error carrying a protocol error code.
@@ -80,14 +81,18 @@ type ContextFact struct {
 	Scope           string `json:"scope"`
 	ValidFrom       string `json:"valid_from"`
 	SourceEpisodeID string `json:"source_episode_id"`
+	Key             string `json:"key,omitempty"`
+	Revision        int    `json:"revision"`
+	Validity        string `json:"validity"`
 }
 
 // GetContextOutput is the structured output for get_context.
 type GetContextOutput struct {
-	Scope string        `json:"scope"`
-	AsOf  string        `json:"as_of"`
-	Facts []ContextFact `json:"facts"`
-	Note  string        `json:"note"`
+	Scope       string        `json:"scope"`
+	AsOf        string        `json:"as_of"`
+	Facts       []ContextFact `json:"facts"`
+	StaleHidden int           `json:"stale_hidden"`
+	Note        string        `json:"note"`
 }
 
 // HandleGetContext is the in-process entry point behind get_context.
@@ -114,10 +119,23 @@ func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetC
 	out.AsOf = time.Now().UTC().Format(time.RFC3339)
 	maxChars := budget * charsPerToken
 	used := 0
+	budgetFull := false
 	for _, f := range facts {
+		validity, err := s.store.FactValidity(ctx, f)
+		if err != nil {
+			return GetContextOutput{}, fmt.Errorf("get context validity: %w", err)
+		}
+		if validity != store.ValidityValid {
+			out.StaleHidden++
+			continue
+		}
+		if budgetFull {
+			continue
+		}
 		cost := utf8.RuneCountInString(f.Claim)
 		if used+cost > maxChars {
-			break
+			budgetFull = true
+			continue
 		}
 		used += cost
 		out.Facts = append(out.Facts, ContextFact{
@@ -126,12 +144,26 @@ func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetC
 			Scope:           f.Scope,
 			ValidFrom:       f.ValidFrom,
 			SourceEpisodeID: f.SourceEpisodeID,
+			Key:             f.Key,
+			Revision:        f.Rev,
+			Validity:        validity,
 		})
 	}
-	if len(facts) == 0 {
+	switch {
+	case len(facts) == 0:
 		out.Note = "No active facts for this scope."
-	} else if len(out.Facts) == 0 {
+	case len(out.Facts) == 0 && out.StaleHidden == len(facts):
+		out.Note = "No verifiable facts for this scope."
+	case len(out.Facts) == 0:
 		out.Note = "No facts fit within the token budget."
+	}
+	if out.StaleHidden > 0 {
+		hidden := fmt.Sprintf("%d fact(s) hidden: stale or unverifiable evidence.", out.StaleHidden)
+		if out.Note == "" {
+			out.Note = hidden
+		} else {
+			out.Note += " " + hidden
+		}
 	}
 	resultIDs := make([]string, 0, len(out.Facts))
 	for _, f := range out.Facts {
@@ -159,9 +191,12 @@ func (s *Server) handleGetContext(ctx context.Context, _ *mcp.CallToolRequest, i
 
 // RememberInput is the typed input for remember.
 type RememberInput struct {
-	Claim           string `json:"claim" jsonschema:"6 to 300 characters"`
-	Scope           string `json:"scope" jsonschema:"one of identity, work, voice, preferences, projects"`
-	SourceEpisodeID string `json:"source_episode_id" jsonschema:"id of the episode supporting the claim"`
+	Claim            string `json:"claim" jsonschema:"6 to 300 characters"`
+	Scope            string `json:"scope" jsonschema:"one of identity, work, voice, preferences, projects"`
+	SourceEpisodeID  string `json:"source_episode_id" jsonschema:"id of the episode supporting the claim"`
+	Key              string `json:"key,omitempty" jsonschema:"optional stable key; a keyed proposal replaces the active fact with the same scope and key"`
+	EvidenceQuote    string `json:"evidence_quote,omitempty" jsonschema:"optional verbatim substring of the source episode text"`
+	ExpectedRevision int    `json:"expected_revision,omitempty" jsonschema:"revision of the active keyed fact you expect to replace; 0 means none"`
 }
 
 // RememberOutput is the structured output for remember.
@@ -186,16 +221,45 @@ func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (Remember
 	if src == "" {
 		return out, invalidInput("source_episode_id is required")
 	}
-	if _, err := s.store.GetEpisode(ctx, src); err != nil {
+	ep, err := s.store.GetEpisode(ctx, src)
+	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
 			return out, invalidInput("source_episode_id not found")
 		}
 		return out, internalError()
 	}
+	key := strings.TrimSpace(in.Key)
+	if utf8.RuneCountInString(key) > maxKeyRunes {
+		return out, invalidInput("key must be at most %d characters", maxKeyRunes)
+	}
+	if in.ExpectedRevision < 0 {
+		return out, invalidInput("expected_revision must be >= 0")
+	}
+	quote := strings.TrimSpace(in.EvidenceQuote)
+	if quote != "" && !strings.Contains(ep.Text, quote) {
+		return out, invalidInput("evidence_quote must be a substring of the source episode text")
+	}
+	if key != "" {
+		existing, found, err := s.store.ActiveFactByKey(ctx, scope, key)
+		if err != nil {
+			return out, internalError()
+		}
+		if found && existing.Rev != in.ExpectedRevision {
+			return out, &ToolError{
+				Code: "conflict",
+				Message: fmt.Sprintf(
+					"fact %s is at revision %d with claim %q; re-read and retry with expected_revision %d",
+					existing.ID, existing.Rev, existing.Claim, existing.Rev),
+			}
+		}
+	}
 	p, err := s.store.AddProposal(ctx, store.Proposal{
-		Claim:           claim,
-		Scope:           scope,
-		SourceEpisodeID: src,
+		Claim:            claim,
+		Scope:            scope,
+		SourceEpisodeID:  src,
+		Key:              key,
+		EvidenceQuote:    quote,
+		ExpectedRevision: in.ExpectedRevision,
 	})
 	if err != nil {
 		return out, internalError()

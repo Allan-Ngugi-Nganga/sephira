@@ -230,6 +230,27 @@ var migrations = [][]string{
 		)`,
 		`CREATE INDEX IF NOT EXISTS embeddings_model_idx ON embeddings(model)`,
 	},
+	{ // v5: fact keys, revisions, evidence quotes and the revision log
+		`ALTER TABLE facts ADD COLUMN key TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE facts ADD COLUMN rev INTEGER NOT NULL DEFAULT 1`,
+		`ALTER TABLE facts ADD COLUMN evidence_quote TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE proposals ADD COLUMN key TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE proposals ADD COLUMN evidence_quote TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE proposals ADD COLUMN expected_revision INTEGER NOT NULL DEFAULT 0`,
+		`CREATE TABLE IF NOT EXISTS fact_revisions(
+			rev INTEGER PRIMARY KEY AUTOINCREMENT,
+			fact_id TEXT NOT NULL,
+			claim TEXT NOT NULL,
+			scope TEXT NOT NULL,
+			source_episode_id TEXT NOT NULL,
+			evidence_quote TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL,
+			valid_from TEXT NOT NULL,
+			changed_at TEXT NOT NULL,
+			changed_by TEXT NOT NULL DEFAULT 'user'
+		)`,
+		`CREATE INDEX IF NOT EXISTS fact_revisions_fact_idx ON fact_revisions(fact_id, rev)`,
+	},
 }
 
 func formatTS(t time.Time) string {
