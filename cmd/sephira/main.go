@@ -28,7 +28,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query>")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query>")
 }
 
 func main() {
@@ -49,6 +49,8 @@ func main() {
 		err = runReview(ctx, os.Args[2:], os.Stdout)
 	case "search":
 		err = runSearch(ctx, os.Args[2:], os.Stdout)
+	case "doctor":
+		err = runDoctor(os.Args[2:], os.Stdout)
 	default:
 		usage()
 		os.Exit(2)
@@ -119,68 +121,38 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	}
 	defer st.Close()
 
-	if *source == "claude-code" || *source == "all" {
-		n, err := captureClaudeCode(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture claude-code: %w", err)
-		}
-		fmt.Fprintf(out, "claude-code: %d new episodes\n", n)
+	sources := []struct {
+		name string
+		run  func(context.Context, *store.Store, string) (int, error)
+	}{
+		{"claude-code", captureClaudeCode},
+		{"codex", captureCodex},
+		{"cursor", captureCursor},
+		{"gemini", captureGemini},
+		{"hermes", captureHermes},
+		{"cline", captureCline},
+		{"roo", captureRoo},
+		{"windsurf", captureWindsurf},
+		{"opencode", captureOpenCode},
 	}
-	if *source == "codex" || *source == "all" {
-		n, err := captureCodex(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture codex: %w", err)
+	failed := 0
+	for _, src := range sources {
+		if *source != "all" && *source != src.name {
+			continue
 		}
-		fmt.Fprintf(out, "codex: %d new episodes\n", n)
+		n, err := src.run(ctx, st, dir)
+		if err != nil {
+			if *source != "all" {
+				return fmt.Errorf("capture %s: %w", src.name, err)
+			}
+			fmt.Fprintf(out, "%s: error: %v\n", src.name, err)
+			failed++
+			continue
+		}
+		fmt.Fprintf(out, "%s: %d new episodes\n", src.name, n)
 	}
-	if *source == "cursor" || *source == "all" {
-		n, err := captureCursor(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture cursor: %w", err)
-		}
-		fmt.Fprintf(out, "cursor: %d new episodes\n", n)
-	}
-	if *source == "gemini" || *source == "all" {
-		n, err := captureGemini(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture gemini: %w", err)
-		}
-		fmt.Fprintf(out, "gemini: %d new episodes\n", n)
-	}
-	if *source == "hermes" || *source == "all" {
-		n, err := captureHermes(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture hermes: %w", err)
-		}
-		fmt.Fprintf(out, "hermes: %d new episodes\n", n)
-	}
-	if *source == "cline" || *source == "all" {
-		n, err := captureCline(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture cline: %w", err)
-		}
-		fmt.Fprintf(out, "cline: %d new episodes\n", n)
-	}
-	if *source == "roo" || *source == "all" {
-		n, err := captureRoo(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture roo: %w", err)
-		}
-		fmt.Fprintf(out, "roo: %d new episodes\n", n)
-	}
-	if *source == "windsurf" || *source == "all" {
-		n, err := captureWindsurf(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture windsurf: %w", err)
-		}
-		fmt.Fprintf(out, "windsurf: %d new episodes\n", n)
-	}
-	if *source == "opencode" || *source == "all" {
-		n, err := captureOpenCode(ctx, st, dir)
-		if err != nil {
-			return fmt.Errorf("capture opencode: %w", err)
-		}
-		fmt.Fprintf(out, "opencode: %d new episodes\n", n)
+	if failed > 0 {
+		return fmt.Errorf("%d source(s) failed; see lines above", failed)
 	}
 	return nil
 }

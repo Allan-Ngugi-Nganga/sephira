@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-20
+
+### Added
+
+- `sephira doctor` command: per-source path, existence and session file count.
+- `opencode.Detect` helper used by doctor.
+
+### Changed
+
+- `sephira capture -source all` no longer aborts on the first failing source: it prints
+  `source: error: ...` for that source, captures the rest, and exits non-zero at the end.
+
 ## [0.4.0] - 2026-12-20
 
 ### Changed

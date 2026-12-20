@@ -86,6 +86,7 @@ hermes: 0 new episodes
 
 ```
 sephira mcp
+sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
                [-db path] [-checkpoint-dir dir]
 sephira audit [-json] [-db path]
@@ -97,6 +98,11 @@ Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkp
 `~/.local/share/sephira/`. Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
 `SEPHIRA_CODEX_DIR`, `SEPHIRA_GEMINI_DIR`, `SEPHIRA_CURSOR_DIR`, `SEPHIRA_WINDSURF_DIR`,
 `SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`.
+
+`sephira doctor` prints where each capture source looks for history, whether that path
+exists and how many session files it holds — run it first when a capture reports zero.
+`sephira capture -source all` keeps going when one source fails: the failed source prints an
+error line and the rest still capture.
 
 ## Docs
 
