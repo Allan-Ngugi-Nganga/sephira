@@ -28,7 +28,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query>")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n]")
 }
 
 func main() {
@@ -49,6 +49,8 @@ func main() {
 		err = runReview(ctx, os.Args[2:], os.Stdout)
 	case "search":
 		err = runSearch(ctx, os.Args[2:], os.Stdout)
+	case "index":
+		err = runIndex(ctx, os.Args[2:], os.Stdout)
 	case "doctor":
 		err = runDoctor(os.Args[2:], os.Stdout)
 	default:

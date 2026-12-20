@@ -220,6 +220,16 @@ var migrations = [][]string{
 		)`,
 		`CREATE INDEX IF NOT EXISTS proposals_status_idx ON proposals(status, created_at DESC)`,
 	},
+	{ // v4: dense episode embeddings (little-endian float32 blobs)
+		`CREATE TABLE IF NOT EXISTS embeddings (
+			episode_id TEXT NOT NULL,
+			model TEXT NOT NULL,
+			dim INTEGER NOT NULL,
+			vec BLOB NOT NULL,
+			PRIMARY KEY (episode_id, model)
+		)`,
+		`CREATE INDEX IF NOT EXISTS embeddings_model_idx ON embeddings(model)`,
+	},
 }
 
 func formatTS(t time.Time) string {
@@ -301,6 +311,12 @@ func (s *Store) Search(ctx context.Context, query string, limit int, since, unti
 	if limit > 20 {
 		limit = 20
 	}
+	return s.searchN(ctx, query, limit, since, until)
+}
+
+// searchN runs the FTS query with an explicit limit (no 1..20 clamp) for
+// internal legs such as hybrid retrieval.
+func (s *Store) searchN(ctx context.Context, query string, limit int, since, until time.Time) ([]Hit, bool, error) {
 	match := BuildFTSQuery(query)
 	if match == "" {
 		return []Hit{}, false, nil

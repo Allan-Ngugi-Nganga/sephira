@@ -13,6 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/embed"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
@@ -47,16 +48,19 @@ type SearchOutput struct {
 	Query     string  `json:"query"`
 	Matches   []Match `json:"matches"`
 	Truncated bool    `json:"truncated"`
+	Retrieval string  `json:"retrieval"`
 }
 
 // Server holds the tool handlers.
 type Server struct {
-	store *store.Store
+	store    *store.Store
+	embedder embed.Embedder
 }
 
-// NewServer builds an MCP server with the Sephira tools registered.
+// NewServer builds an MCP server with the Sephira tools registered. Hybrid
+// retrieval is enabled when SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL are set.
 func NewServer(st *store.Store) *mcp.Server {
-	s := &Server{store: st}
+	s := &Server{store: st, embedder: embed.FromEnv()}
 	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.5.1"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
@@ -80,7 +84,7 @@ func NewServer(st *store.Store) *mcp.Server {
 // HandleSearch is the in-process entry point behind search_memory; tests call
 // it directly.
 func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput, error) {
-	out := SearchOutput{Query: in.Query, Matches: []Match{}}
+	out := SearchOutput{Query: in.Query, Matches: []Match{}, Retrieval: "keyword"}
 	n := utf8.RuneCountInString(in.Query)
 	if n < 1 || n > maxQueryRunes {
 		return out, fmt.Errorf("query must be between 1 and %d characters", maxQueryRunes)
@@ -105,9 +109,31 @@ func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput
 	}
 	// Scopes are accepted for protocol compatibility; episodes carry no scope
 	// column yet, so they do not filter in v0.1.
-	hits, truncated, err := s.store.Search(ctx, in.Query, limit, since, until)
-	if err != nil {
-		return out, err
+	var hits []store.Hit
+	var truncated bool
+	usedHybrid := false
+	if s.embedder != nil {
+		// Embedding failures never fail the tool; they fall back to keyword.
+		if vecs, eerr := s.embedder.Embed(ctx, []string{in.Query}); eerr == nil && len(vecs) == 1 && len(vecs[0]) > 0 {
+			hh, herr := s.store.SearchHybrid(ctx, in.Query, vecs[0], s.embedder.Model(), limit+1, since, until)
+			if herr != nil {
+				return out, herr
+			}
+			if len(hh) > limit {
+				truncated = true
+				hh = hh[:limit]
+			}
+			hits = hh
+			usedHybrid = true
+		}
+	}
+	if !usedHybrid {
+		hits, truncated, err = s.store.Search(ctx, in.Query, limit, since, until)
+		if err != nil {
+			return out, err
+		}
+	} else {
+		out.Retrieval = "hybrid"
 	}
 	for _, h := range hits {
 		out.Matches = append(out.Matches, Match{
