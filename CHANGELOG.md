@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-20
+
+### Added
+
+- Hybrid retrieval: `internal/embed` (OpenAI-compatible `/embeddings` client), an
+  `embeddings` table, cosine vector search, RRF (k=60) fusion with FTS5 BM25, and
+  keyword fallback when no embedder is configured or the call fails. `search_memory`
+  reports `retrieval: hybrid|keyword`.
+- `sephira index` CLI to embed episodes in batches (idempotent).
+- Fact integrity: `key` + `revision` on facts, immutable `fact_revisions` log, and
+  conflict-safe replacement through `expected_revision` (error code `conflict`,
+  `*store.ErrRevisionConflict`). `remember` gains optional `key`, `evidence_quote`
+  (validated against the source episode) and `expected_revision`.
+- `get_context` returns `revision`, `key` and `validity` per fact and hides
+  stale/unverifiable facts, counted in `stale_hidden`.
+- Commit links: `commits` + `episode_commits` tables, `internal/gitlink` (commits
+  within [episode - 2m, episode + 20m] in the episode's repo), `sephira link` CLI,
+  run best-effort after capture; `get_episode` returns `commits`.
+
 ## [0.5.1] - 2026-12-20
 
 ### Fixed
