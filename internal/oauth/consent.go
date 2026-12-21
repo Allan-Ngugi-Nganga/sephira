@@ -19,6 +19,7 @@ type consentView struct {
 	RedirectURI    string
 	State          string
 	CodeChallenge  string
+	Nonce          string
 	RequestedScope string
 	Error          string
 }
@@ -68,6 +69,7 @@ const consentHTML = `<!doctype html>
     <input type="hidden" name="state" value="{{.State}}">
     <input type="hidden" name="code_challenge" value="{{.CodeChallenge}}">
     <input type="hidden" name="code_challenge_method" value="S256">
+    <input type="hidden" name="nonce" value="{{.Nonce}}">
     <input type="hidden" name="scope" value="{{.RequestedScope}}">
     <ul>
     {{range .Scopes}}
@@ -95,6 +97,7 @@ func (s *Server) renderConsent(w http.ResponseWriter, req authReq, checked map[s
 		RedirectURI:    req.RedirectURI,
 		State:          req.State,
 		CodeChallenge:  req.CodeChallenge,
+		Nonce:          req.Nonce,
 		RequestedScope: req.Scope,
 		Error:          errMsg,
 	}

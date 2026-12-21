@@ -329,6 +329,17 @@ var migrations = [][]string{
 			revoked_at TEXT NOT NULL DEFAULT ''
 		)`,
 	},
+	{ // v9: OIDC nonce on authorization codes + negative context boundaries
+		`ALTER TABLE oauth_codes ADD COLUMN nonce TEXT NOT NULL DEFAULT ''`,
+		`CREATE TABLE IF NOT EXISTS boundaries(
+			id TEXT PRIMARY KEY,
+			rule TEXT NOT NULL,
+			scope TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			revoked_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS boundaries_scope_idx ON boundaries(scope, revoked_at)`,
+	},
 }
 
 func formatTS(t time.Time) string {

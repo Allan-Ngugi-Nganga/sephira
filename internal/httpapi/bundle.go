@@ -30,11 +30,12 @@ type bundleEpisode struct {
 }
 
 type bundleResponse struct {
-	AsOf     string          `json:"as_of"`
-	Scope    string          `json:"scope"`
-	Facts    []bundleFact    `json:"facts"`
-	Episodes []bundleEpisode `json:"episodes"`
-	Note     string          `json:"note"`
+	AsOf       string          `json:"as_of"`
+	Scope      string          `json:"scope"`
+	Facts      []bundleFact    `json:"facts"`
+	Episodes   []bundleEpisode `json:"episodes"`
+	Boundaries []string        `json:"boundaries"`
+	Note       string          `json:"note"`
 }
 
 // tokens estimates the response's text cost at four runes per token.
@@ -93,7 +94,16 @@ func (s *Server) handleBundle(w http.ResponseWriter, r *http.Request) {
 		writeHTTPError(w, http.StatusInternalServerError, "internal", "could not read episodes")
 		return
 	}
-	resp := bundleResponse{AsOf: now.Format(time.RFC3339), Scope: scope, Facts: []bundleFact{}, Episodes: []bundleEpisode{}}
+	resp := bundleResponse{AsOf: now.Format(time.RFC3339), Scope: scope, Facts: []bundleFact{}, Episodes: []bundleEpisode{}, Boundaries: []string{}}
+	// Negative context: always delivered in full, outside the token budget.
+	bounds, err := s.Store.ActiveBoundariesFor(r.Context(), scope)
+	if err != nil {
+		writeHTTPError(w, http.StatusInternalServerError, "internal", "could not read boundaries")
+		return
+	}
+	for _, b := range bounds {
+		resp.Boundaries = append(resp.Boundaries, b.Rule)
+	}
 	for _, f := range facts {
 		resp.Facts = append(resp.Facts, bundleFact{ID: f.ID, Claim: capRunes(f.Claim, bundleFactRunes), ValidFrom: f.ValidFrom})
 	}

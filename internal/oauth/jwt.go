@@ -3,6 +3,7 @@ package oauth
 import (
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -36,7 +37,16 @@ type Signer struct {
 // ErrInvalidToken is returned for malformed, tampered or expired tokens.
 var ErrInvalidToken = errors.New("invalid token")
 
-const jwtHeader = `{"alg":"EdDSA","typ":"JWT"}`
+// IDTokenClaims are the OpenID Connect ID token claims.
+type IDTokenClaims struct {
+	Iss   string `json:"iss"`
+	Sub   string `json:"sub"`
+	Aud   string `json:"aud"`
+	Iat   int64  `json:"iat"`
+	Exp   int64  `json:"exp"`
+	Nonce string `json:"nonce,omitempty"`
+	Name  string `json:"name,omitempty"`
+}
 
 // LoadOrCreateSigner reads the hex-encoded 32-byte seed from path, creating it
 // with mode 0600 when it does not exist.
@@ -79,49 +89,113 @@ func signerFromSeed(seed []byte) *Signer {
 	return &Signer{priv: priv, pub: priv.Public().(ed25519.PublicKey)}
 }
 
-// Sign returns the compact JWS for c.
-func (s *Signer) Sign(c Claims) (string, error) {
-	payload, err := json.Marshal(c)
+// Kid returns the RFC 7638 JWK thumbprint of the public key: the key id that
+// appears in every JWT header and in /jwks.json.
+func (s *Signer) Kid() string {
+	x := base64.RawURLEncoding.EncodeToString(s.pub)
+	sum := sha256.Sum256([]byte(`{"crv":"Ed25519","kty":"OKP","x":"` + x + `"}`))
+	return base64.RawURLEncoding.EncodeToString(sum[:])
+}
+
+// PublicJWK returns the public key as a JSON Web Key for /jwks.json.
+func (s *Signer) PublicJWK() map[string]any {
+	return map[string]any{
+		"kty": "OKP",
+		"crv": "Ed25519",
+		"x":   base64.RawURLEncoding.EncodeToString(s.pub),
+		"use": "sig",
+		"alg": "EdDSA",
+		"kid": s.Kid(),
+	}
+}
+
+func (s *Signer) header() ([]byte, error) {
+	return json.Marshal(struct {
+		Alg string `json:"alg"`
+		Typ string `json:"typ"`
+		Kid string `json:"kid"`
+	}{Alg: "EdDSA", Typ: "JWT", Kid: s.Kid()})
+}
+
+// signRaw signs an arbitrary claims object (an access token or an ID token).
+func (s *Signer) signRaw(claims any) (string, error) {
+	payload, err := json.Marshal(claims)
 	if err != nil {
 		return "", fmt.Errorf("marshal claims: %w", err)
 	}
-	input := base64.RawURLEncoding.EncodeToString([]byte(jwtHeader)) + "." +
+	header, err := s.header()
+	if err != nil {
+		return "", fmt.Errorf("marshal header: %w", err)
+	}
+	input := base64.RawURLEncoding.EncodeToString(header) + "." +
 		base64.RawURLEncoding.EncodeToString(payload)
 	sig := ed25519.Sign(s.priv, []byte(input))
 	return input + "." + base64.RawURLEncoding.EncodeToString(sig), nil
 }
 
-// parse verifies the signature and decodes the claims. It does not check the
-// expiry or any claim values; callers do that.
-func (s *Signer) parse(token string) (Claims, error) {
+// Sign returns the compact JWS for the access token claims c.
+func (s *Signer) Sign(c Claims) (string, error) { return s.signRaw(c) }
+
+// SignIDToken signs an OpenID Connect ID token.
+func (s *Signer) SignIDToken(c IDTokenClaims) (string, error) { return s.signRaw(c) }
+
+// parseRaw verifies the signature, decodes the header and returns the raw
+// payload. It does not check expiry or any claim values.
+func (s *Signer) parseRaw(token string) ([]byte, error) {
 	parts := strings.Split(token, ".")
 	if len(parts) != 3 {
-		return Claims{}, ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
 	header, err := base64.RawURLEncoding.DecodeString(parts[0])
 	if err != nil {
-		return Claims{}, ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
 	var h struct {
 		Alg string `json:"alg"`
 	}
 	if err := json.Unmarshal(header, &h); err != nil || h.Alg != "EdDSA" {
-		return Claims{}, ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
 	sig, err := base64.RawURLEncoding.DecodeString(parts[2])
 	if err != nil || len(sig) != ed25519.SignatureSize {
-		return Claims{}, ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
 	if !ed25519.Verify(s.pub, []byte(parts[0]+"."+parts[1]), sig) {
-		return Claims{}, ErrInvalidToken
+		return nil, ErrInvalidToken
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
 	if err != nil {
-		return Claims{}, ErrInvalidToken
+		return nil, ErrInvalidToken
+	}
+	return payload, nil
+}
+
+// parse verifies the signature and decodes access token claims. It does not
+// check the expiry or any claim values; callers do that.
+func (s *Signer) parse(token string) (Claims, error) {
+	payload, err := s.parseRaw(token)
+	if err != nil {
+		return Claims{}, err
 	}
 	var c Claims
 	if err := json.Unmarshal(payload, &c); err != nil {
 		return Claims{}, ErrInvalidToken
+	}
+	return c, nil
+}
+
+// VerifyIDToken checks an ID token's signature and expiry.
+func (s *Signer) VerifyIDToken(token string, now time.Time) (IDTokenClaims, error) {
+	payload, err := s.parseRaw(token)
+	if err != nil {
+		return IDTokenClaims{}, err
+	}
+	var c IDTokenClaims
+	if err := json.Unmarshal(payload, &c); err != nil {
+		return IDTokenClaims{}, ErrInvalidToken
+	}
+	if c.Exp == 0 || !time.Unix(c.Exp, 0).After(now) {
+		return IDTokenClaims{}, ErrInvalidToken
 	}
 	return c, nil
 }

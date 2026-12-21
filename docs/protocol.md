@@ -48,6 +48,10 @@ the server never returns content outside it.
 Plus one write scope, granted separately: `propose` — may submit facts for
 approval (section 4.4). It never grants a direct write.
 
+Two OpenID Connect scopes grant no memory content: `openid` issues an ID token and
+enables `/userinfo`; `profile` adds the display `name` to both. Neither maps to a
+read scope (section 5.1).
+
 Every tool call is scoped; `scopes` in the input is optional and defaults to the
 token's granted scopes. Asking for a scope the token does not hold is
 `scope_denied` (section 6).
@@ -144,13 +148,17 @@ Output:
       "validity": "valid"
     }
   ],
+  "boundaries": ["Never mention my salary."],
   "stale_hidden": 0,
   "note": ""
 }
 ```
 
 Rules: facts are active only (superseded ones excluded); the response is cut to fit
-`budget_tokens`; if nothing fits, `facts: []` and a plain `note` saying so. `validity`
+`budget_tokens`; if nothing fits, `facts: []` and a plain `note` saying so.
+`boundaries` lists every active negative-context rule that applies to the scope (the
+scope's own rules plus global ones, in the order added), always in full and not counted
+against `budget_tokens` (section 4.6). `validity`
 is checked at read time against the source episode: `valid`; `stale` when
 `evidence_quote` is no longer found in the episode text; `unverifiable` when the
 source episode is missing. Stale and unverifiable facts are not returned in `facts`;
@@ -195,6 +203,20 @@ first open of an upgraded binary, rows stored before redaction existed are scrub
 once: episode ids stay the same, embeddings for changed episodes are dropped (run
 `sephira index` to refresh them), and claims and quotes in facts, fact revisions and
 proposals are rewritten too.
+
+### 4.6 Boundaries (negative context, v0.10)
+
+Negative context is stored separately from facts. Each boundary is an owner-authored
+rule saying what agents must never say about the user, added, listed and removed from
+the CLI only (`sephira boundary add "<rule>" [-scope s]`, `list`, `remove <id>`); no
+MCP tool writes them. A boundary's scope is one of the five read scopes or empty
+(applies everywhere). Boundaries are never indexed in FTS and never returned as facts
+or search hits. Every `get_context` and `/bundle` response carries the active rules
+for its scope in `boundaries` as strings; removing a rule takes effect on the next
+call.
+
+The server guarantees delivery of boundaries in every context payload and that they
+never masquerade as facts. It cannot police the model's words (ADR-7).
 
 ## 5. OAuth 2.1 (v0.3)
 
@@ -243,6 +265,22 @@ Consent sequence:
 6. Revoking in the CLI or UI writes `revoked_at` on the grant; step 5 fails with 401
    on the next request.
 
+### 5.1 OpenID Connect (v0.10)
+
+The same server is a minimal OpenID Provider:
+
+- `GET /.well-known/openid-configuration` — discovery document
+- `GET /jwks.json` — the Ed25519 public key (`kty` OKP, `crv` Ed25519, `alg` EdDSA);
+  `kid` is the RFC 7638 thumbprint and appears in every JWT header
+- `GET|POST /userinfo` — Bearer access token with `openid`; returns `{"sub", "name"?}`,
+  `name` only when `profile` is granted; a token without `openid` gets 403
+  `insufficient_scope`
+
+When the granted scope includes `openid`, `POST /oauth/token` also returns `id_token`:
+JWT EdDSA with `iss`, `sub`, `aud` (the client id), `iat`, `exp`, `nonce` (echoed from
+the authorize request when present), and `name` when `profile` is granted and the
+server has a display name. `openid` and `profile` grant no memory content.
+
 ## 6. Errors
 
 MCP tool errors use `isError: true` and a text content that is a JSON object:
@@ -262,8 +300,10 @@ start returns a compact context card.
 
 `GET /bundle?scope=work&max_tokens=400` with Bearer token. Response JSON:
 `{"as_of": "...", "scope": "work", "facts": [{"id","claim","valid_from"}],
-"episodes": [{"id","text","ts","source"}], "note": ""}`. The response never exceeds
-`max_tokens` worth of text; cacheable for 60 seconds.
+"episodes": [{"id","text","ts","source"}], "boundaries": ["..."], "note": ""}`.
+`max_tokens` bounds the facts and episodes text (four runes per token); `boundaries`
+is always returned in full outside that budget (section 4.6). Cacheable for 60
+seconds.
 
 ## 8. Audit record
 
@@ -285,5 +325,6 @@ event without content.
 
 ## 10. Not in this version
 
-OAuth and `/bundle` are v0.3. `remember` and `get_episode` are v0.2. Delegation
-(attenuated tokens an agent may pass on) is defined later, once a client needs it.
+Delegation (attenuated tokens an agent may pass on) is defined later, once a client
+needs it. Hosted multi-user accounts and a public provider are not part of this
+version.

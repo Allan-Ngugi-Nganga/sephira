@@ -35,6 +35,7 @@ type Server struct {
 	Issuer string // e.g. http://127.0.0.1:7837, no trailing slash
 	Now    func() time.Time
 	Sub    string // user id in token claims; default usr_local
+	Name   string // display name for the profile scope / userinfo; empty omits it
 }
 
 func (s *Server) now() time.Time {
@@ -57,6 +58,10 @@ func (s *Server) issuer() string { return strings.TrimRight(s.Issuer, "/") }
 func (s *Server) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /.well-known/oauth-protected-resource", s.handleProtectedResource)
 	mux.HandleFunc("GET /.well-known/oauth-authorization-server", s.handleAuthServerMeta)
+	mux.HandleFunc("GET /.well-known/openid-configuration", s.handleOIDCConfig)
+	mux.HandleFunc("GET /jwks.json", s.handleJWKS)
+	mux.HandleFunc("GET /userinfo", s.handleUserinfo)
+	mux.HandleFunc("POST /userinfo", s.handleUserinfo)
 	mux.HandleFunc("POST /oauth/register", s.handleRegister)
 	mux.HandleFunc("GET /oauth/authorize", s.handleAuthorize)
 	mux.HandleFunc("POST /oauth/authorize", s.handleAuthorizePost)
@@ -88,6 +93,53 @@ func (s *Server) handleAuthServerMeta(w http.ResponseWriter, _ *http.Request) {
 		"token_endpoint_auth_methods_supported": []string{"none"},
 		"scopes_supported":                      WireScopes(),
 	})
+}
+
+// handleOIDCConfig serves the OpenID Connect discovery document.
+func (s *Server) handleOIDCConfig(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	writeJSON(w, http.StatusOK, map[string]any{
+		"issuer":                                s.issuer(),
+		"authorization_endpoint":                s.issuer() + "/oauth/authorize",
+		"token_endpoint":                        s.issuer() + "/oauth/token",
+		"userinfo_endpoint":                     s.issuer() + "/userinfo",
+		"jwks_uri":                              s.issuer() + "/jwks.json",
+		"registration_endpoint":                 s.issuer() + "/oauth/register",
+		"revocation_endpoint":                   s.issuer() + "/oauth/revoke",
+		"scopes_supported":                      WireScopes(),
+		"response_types_supported":              []string{"code"},
+		"subject_types_supported":               []string{"public"},
+		"id_token_signing_alg_values_supported": []string{"EdDSA"},
+		"code_challenge_methods_supported":      []string{"S256"},
+		"token_endpoint_auth_methods_supported": []string{"none"},
+		"claims_supported":                      []string{"sub", "iss", "aud", "exp", "iat", "nonce", "name"},
+	})
+}
+
+func (s *Server) handleJWKS(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	writeJSON(w, http.StatusOK, map[string]any{"keys": []any{s.Signer.PublicJWK()}})
+}
+
+// handleUserinfo answers the OpenID Connect userinfo endpoint. The access
+// token must include the openid scope; name is returned only with profile.
+func (s *Server) handleUserinfo(w http.ResponseWriter, r *http.Request) {
+	p, err := s.Authenticate(r)
+	if err != nil {
+		s.WriteUnauthorized(w, "missing, expired or revoked access token")
+		return
+	}
+	if !contains(p.Scopes, ScopeOpenID) {
+		w.Header().Set("WWW-Authenticate", `Bearer error="insufficient_scope", scope="openid"`)
+		oauthError(w, http.StatusForbidden, "insufficient_scope", "the token does not include the openid scope")
+		return
+	}
+	out := map[string]any{"sub": p.Sub}
+	if contains(p.Scopes, ScopeProfile) && s.Name != "" {
+		out["name"] = s.Name
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleRegister(w http.ResponseWriter, r *http.Request) {
@@ -143,6 +195,7 @@ type authReq struct {
 	Scopes        []string
 	State         string
 	CodeChallenge string
+	Nonce         string
 }
 
 type oauthProblem struct {
@@ -159,6 +212,7 @@ func (s *Server) checkAuthorize(r *http.Request, q url.Values) (authReq, *oauthP
 		RedirectURI:   q.Get("redirect_uri"),
 		State:         q.Get("state"),
 		CodeChallenge: q.Get("code_challenge"),
+		Nonce:         q.Get("nonce"),
 	}
 	if req.ClientID == "" || req.RedirectURI == "" {
 		return req, &oauthProblem{Code: "invalid_request", Desc: "client_id and redirect_uri are required"}
@@ -273,6 +327,7 @@ func (s *Server) handleAuthorizePost(w http.ResponseWriter, r *http.Request) {
 		Scopes:        g.Scopes,
 		RedirectURI:   req.RedirectURI,
 		CodeChallenge: req.CodeChallenge,
+		Nonce:         req.Nonce,
 		ExpiresAt:     now.Add(codeLifetime),
 	}
 	if err := s.Store.CreateAuthCode(r.Context(), ac); err != nil {
@@ -351,7 +406,33 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request, clientID s
 		serverError(w)
 		return
 	}
-	writeTokenResponse(w, access, refresh, ac.Scopes)
+	idToken, err := s.idTokenFor(clientID, ac.Scopes, ac.Nonce)
+	if err != nil {
+		serverError(w)
+		return
+	}
+	writeTokenResponse(w, access, refresh, ac.Scopes, idToken)
+}
+
+// idTokenFor builds an ID token when scope includes openid; otherwise "".
+func (s *Server) idTokenFor(clientID, scope, nonce string) (string, error) {
+	fields := strings.Fields(scope)
+	if !contains(fields, ScopeOpenID) {
+		return "", nil
+	}
+	now := s.now()
+	c := IDTokenClaims{
+		Iss:   s.issuer(),
+		Sub:   s.sub(),
+		Aud:   clientID,
+		Iat:   now.Unix(),
+		Exp:   now.Add(accessLifetime).Unix(),
+		Nonce: nonce,
+	}
+	if contains(fields, ScopeProfile) && s.Name != "" {
+		c.Name = s.Name
+	}
+	return s.Signer.SignIDToken(c)
 }
 
 func (s *Server) exchangeRefresh(w http.ResponseWriter, r *http.Request, clientID string, q url.Values) {
@@ -386,7 +467,12 @@ func (s *Server) exchangeRefresh(w http.ResponseWriter, r *http.Request, clientI
 		serverError(w)
 		return
 	}
-	writeTokenResponse(w, access, newRaw, g.Scopes)
+	idToken, err := s.idTokenFor(clientID, g.Scopes, "")
+	if err != nil {
+		serverError(w)
+		return
+	}
+	writeTokenResponse(w, access, newRaw, g.Scopes, idToken)
 }
 
 func (s *Server) newAccessToken(ctx context.Context, clientID, grantID, scope string) (string, error) {
@@ -416,16 +502,20 @@ func (s *Server) newAccessToken(ctx context.Context, clientID, grantID, scope st
 	return access, nil
 }
 
-func writeTokenResponse(w http.ResponseWriter, access, refresh, scope string) {
+func writeTokenResponse(w http.ResponseWriter, access, refresh, scope, idToken string) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Pragma", "no-cache")
-	writeJSON(w, http.StatusOK, map[string]any{
+	out := map[string]any{
 		"access_token":  access,
 		"token_type":    "Bearer",
 		"expires_in":    int(accessLifetime.Seconds()),
 		"refresh_token": refresh,
 		"scope":         scope,
-	})
+	}
+	if idToken != "" {
+		out["id_token"] = idToken
+	}
+	writeJSON(w, http.StatusOK, out)
 }
 
 func (s *Server) handleRevoke(w http.ResponseWriter, r *http.Request) {

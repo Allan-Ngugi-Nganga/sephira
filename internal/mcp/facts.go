@@ -95,6 +95,7 @@ type GetContextOutput struct {
 	Scope       string        `json:"scope"`
 	AsOf        string        `json:"as_of"`
 	Facts       []ContextFact `json:"facts"`
+	Boundaries  []string      `json:"boundaries"`
 	StaleHidden int           `json:"stale_hidden"`
 	Note        string        `json:"note"`
 }
@@ -102,7 +103,7 @@ type GetContextOutput struct {
 // HandleGetContext is the in-process entry point behind get_context.
 func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetContextOutput, error) {
 	scope := strings.TrimSpace(in.Scope)
-	out := GetContextOutput{Scope: scope, Facts: []ContextFact{}}
+	out := GetContextOutput{Scope: scope, Facts: []ContextFact{}, Boundaries: []string{}}
 	if scope == "" {
 		return out, invalidInput("scope is required")
 	}
@@ -121,6 +122,15 @@ func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetC
 	}
 	if budget > maxBudgetTokens {
 		budget = maxBudgetTokens
+	}
+	// Negative context: every active boundary for this scope plus the global
+	// ones. Always returned in full, outside the fact token budget.
+	bounds, err := s.store.ActiveBoundariesFor(ctx, scope)
+	if err != nil {
+		return GetContextOutput{}, fmt.Errorf("get context boundaries: %w", err)
+	}
+	for _, b := range bounds {
+		out.Boundaries = append(out.Boundaries, b.Rule)
 	}
 	facts, err := s.store.ListFacts(ctx, scope, 0)
 	if err != nil {
