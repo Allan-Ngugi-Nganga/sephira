@@ -35,6 +35,7 @@ type AuthCode struct {
 	Scopes        string
 	RedirectURI   string
 	CodeChallenge string
+	Nonce         string
 	ExpiresAt     time.Time
 	UsedAt        string
 }
@@ -156,9 +157,9 @@ func (s *Store) RevokeGrant(ctx context.Context, id string) (bool, error) {
 // CreateAuthCode stores a one-time authorization code hash.
 func (s *Store) CreateAuthCode(ctx context.Context, c AuthCode) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO oauth_codes(code_hash, client_id, grant_id, scopes, redirect_uri, code_challenge, expires_at, used_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.CodeHash, c.ClientID, c.GrantID, c.Scopes, c.RedirectURI, c.CodeChallenge, formatTS(c.ExpiresAt), c.UsedAt)
+		`INSERT INTO oauth_codes(code_hash, client_id, grant_id, scopes, redirect_uri, code_challenge, nonce, expires_at, used_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.CodeHash, c.ClientID, c.GrantID, c.Scopes, c.RedirectURI, c.CodeChallenge, c.Nonce, formatTS(c.ExpiresAt), c.UsedAt)
 	if err != nil {
 		return fmt.Errorf("insert auth code: %w", err)
 	}
@@ -177,9 +178,9 @@ func (s *Store) ConsumeAuthCode(ctx context.Context, codeHash, clientID, redirec
 	var c AuthCode
 	var exp string
 	err = tx.QueryRowContext(ctx,
-		`SELECT code_hash, client_id, grant_id, scopes, redirect_uri, code_challenge, expires_at, used_at
+		`SELECT code_hash, client_id, grant_id, scopes, redirect_uri, code_challenge, nonce, expires_at, used_at
 		 FROM oauth_codes WHERE code_hash = ?`, codeHash).
-		Scan(&c.CodeHash, &c.ClientID, &c.GrantID, &c.Scopes, &c.RedirectURI, &c.CodeChallenge, &exp, &c.UsedAt)
+		Scan(&c.CodeHash, &c.ClientID, &c.GrantID, &c.Scopes, &c.RedirectURI, &c.CodeChallenge, &c.Nonce, &exp, &c.UsedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return AuthCode{}, ErrNotFound
 	}
