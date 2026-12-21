@@ -29,12 +29,43 @@ func runSearch(ctx context.Context, args []string, out io.Writer) error {
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
 	limit := fs.Int("limit", 10, "maximum number of hits")
 	asJSON := fs.Bool("json", false, "output hits as JSON")
+	scopeFlag := fs.String("scope", "", "only episodes in this scope (comma separated; identity|work|voice|preferences|projects)")
+	sinceStr := fs.String("since", "", "only episodes at or after this time (RFC3339)")
+	untilStr := fs.String("until", "", "only episodes at or before this time (RFC3339)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	query := strings.TrimSpace(strings.Join(fs.Args(), " "))
 	if query == "" {
-		return errors.New("usage: sephira search [-db path] [-limit n] [-json] <query>")
+		return errors.New("usage: sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query>")
+	}
+	var scopes []string
+	if raw := strings.TrimSpace(*scopeFlag); raw != "" {
+		for _, part := range strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == ' ' }) {
+			sc := strings.TrimSpace(part)
+			if sc == "" {
+				continue
+			}
+			if !validCaptureScope(sc) {
+				return fmt.Errorf("unknown scope %q (want identity, work, voice, preferences or projects)", sc)
+			}
+			scopes = append(scopes, sc)
+		}
+	}
+	var since, until time.Time
+	var terr error
+	if *sinceStr != "" {
+		if since, terr = time.Parse(time.RFC3339, *sinceStr); terr != nil {
+			return fmt.Errorf("invalid -since %q: %w", *sinceStr, terr)
+		}
+	}
+	if *untilStr != "" {
+		if until, terr = time.Parse(time.RFC3339, *untilStr); terr != nil {
+			return fmt.Errorf("invalid -until %q: %w", *untilStr, terr)
+		}
+	}
+	if !since.IsZero() && !until.IsZero() && until.Before(since) {
+		return errors.New("-until must not be before -since")
 	}
 	path := *dbPath
 	if path == "" {
@@ -49,16 +80,16 @@ func runSearch(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("open store: %w", err)
 	}
 	defer st.Close()
-	return searchAndPrint(ctx, st, query, *limit, *asJSON, out)
+	return searchAndPrint(ctx, st, query, *limit, *asJSON, scopes, since, until, out)
 }
 
 // searchAndPrint runs the search, appends the audit row and writes the hits.
 // It mirrors the search_memory handler's audit fields.
-func searchAndPrint(ctx context.Context, st *store.Store, query string, limit int, asJSON bool, out io.Writer) error {
+func searchAndPrint(ctx context.Context, st *store.Store, query string, limit int, asJSON bool, scopes []string, since, until time.Time, out io.Writer) error {
 	if n := utf8.RuneCountInString(query); n < 1 || n > searchMaxQueryRunes {
 		return fmt.Errorf("query must be between 1 and %d characters", searchMaxQueryRunes)
 	}
-	hits, _, err := st.Search(ctx, query, limit, time.Time{}, time.Time{}, nil)
+	hits, _, err := st.Search(ctx, query, limit, since, until, scopes)
 	if err != nil {
 		return err
 	}

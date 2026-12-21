@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,5 +72,34 @@ func TestCaptureAllContinuesAfterSourceError(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "hermes: 2 new episodes") {
 		t.Fatalf("hermes should still be captured after claude-code failed, output: %q", out.String())
+	}
+}
+
+func TestDoctorJSON(t *testing.T) {
+	claudeDir, hermesDB := setupFixtures(t)
+	t.Setenv("SEPHIRA_CLAUDE_DIR", claudeDir)
+	t.Setenv("SEPHIRA_HERMES_DB", hermesDB)
+	var out bytes.Buffer
+	if err := runDoctor([]string{"-json"}, &out); err != nil {
+		t.Fatalf("runDoctor -json: %v", err)
+	}
+	var rows []doctorJSON
+	if err := json.Unmarshal(out.Bytes(), &rows); err != nil {
+		t.Fatalf("doctor -json output not JSON: %v\n%s", err, out.String())
+	}
+	if len(rows) == 0 {
+		t.Fatalf("no rows")
+	}
+	seen := false
+	for _, r := range rows {
+		if r.Name == "claude-code" {
+			seen = true
+			if !r.Exists || r.Files != 1 || r.Path != claudeDir {
+				t.Fatalf("claude-code row = %+v", r)
+			}
+		}
+	}
+	if !seen {
+		t.Fatalf("claude-code row missing: %+v", rows)
 	}
 }

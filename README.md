@@ -141,12 +141,12 @@ sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for 
 sephira account list [-db path]
 sephira sync -server https://memory.example [-token-file path] [-db local.db] [-batch 500]
 sephira forget <episode-id|fact-id> [-db path]
-sephira doctor
+sephira doctor [-json]
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all]
-               [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
-sephira audit [-json] [-db path]
+               [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects] [-dry-run]
+sephira audit [-json] [-verify] [-db path]
 sephira review [-db path] [accept <id> | reject <id>]
-sephira search [-db path] [-limit n] [-json] <query>
+sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query>
 sephira index [-db path] [-batch n]
 sephira link [-db path] [-since RFC3339]
 ```
@@ -199,7 +199,12 @@ salary."` stores a rule that every `get_context` and `/bundle` response carries 
 never treated as a fact; it cannot make a model obey it.
 
 `sephira doctor` prints where each capture source looks for history, whether that path
-exists and how many session files it holds — run it first when a capture reports zero.
+exists and how many session files it holds — run it first when a capture reports zero; `-json`
+gives the same rows as JSON (`name`, `path`, `exists`, `files`, `error?`). `sephira audit
+-verify` walks the audit hash chain and reports `audit chain ok, N rows` or the first broken
+seq (exit 1). `sephira capture -dry-run` parses and counts episodes per source against a
+throwaway database, writing nothing and leaving checkpoints alone. `sephira search` accepts
+`-scope` (one of the five, or comma-separated) and `-since`/`-until` (RFC3339).
 `sephira capture -source all` keeps going when one source fails: the failed source prints an
 error line and the rest still capture.
 

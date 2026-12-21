@@ -162,3 +162,36 @@ func TestCaptureCheckpointsArePerDatabase(t *testing.T) {
 		t.Fatalf("rerun into same db imported %d episodes, want 0", n)
 	}
 }
+
+func TestCaptureDryRun(t *testing.T) {
+	claudeDir, _ := setupFixtures(t)
+	t.Setenv("SEPHIRA_CLAUDE_DIR", claudeDir)
+	t.Setenv("SEPHIRA_SCOPE", "")
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "dry.db")
+
+	var out bytes.Buffer
+	if err := runCapture(ctx, []string{"-source", "claude-code", "-db", dbPath, "-dry-run"}, &out); err != nil {
+		t.Fatalf("dry run: %v", err)
+	}
+	if captureCount(t, strings.ReplaceAll(out.String(), "episodes (dry run)", "new episodes")) == 0 {
+		t.Fatalf("dry run reported no episodes: %q", out.String())
+	}
+	if !strings.Contains(out.String(), "dry run: nothing written") {
+		t.Fatalf("dry run missing footer: %q", out.String())
+	}
+	if _, err := os.Stat(dbPath); !os.IsNotExist(err) {
+		t.Fatalf("dry run created the real database at %s (err %v)", dbPath, err)
+	}
+	if _, err := os.Stat(dbPath + ".checkpoints"); !os.IsNotExist(err) {
+		t.Fatalf("dry run created the real checkpoint dir (err %v)", err)
+	}
+	// A real run afterwards still imports everything.
+	out.Reset()
+	if err := runCapture(ctx, []string{"-source", "claude-code", "-db", dbPath}, &out); err != nil {
+		t.Fatalf("real run after dry run: %v", err)
+	}
+	if captureCount(t, out.String()) == 0 {
+		t.Fatalf("real run after dry run imported nothing: %q", out.String())
+	}
+}

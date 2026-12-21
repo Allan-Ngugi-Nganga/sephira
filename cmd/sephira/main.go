@@ -31,7 +31,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira forget <episode-id|fact-id> [-db path] | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira forget <episode-id|fact-id> [-db path] | sephira doctor [-json] | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] [-dry-run] | sephira audit [-json] [-verify] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
 }
 
 func main() {
@@ -113,6 +113,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	scope := fs.String("scope", scopeDefault, "episode scope: identity|work|voice|preferences|projects (default: new episodes get work, existing episodes keep their scope)")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
 	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default <db path>.checkpoints)")
+	dryRun := fs.Bool("dry-run", false, "parse and count episodes per source without writing to the store or advancing checkpoints")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -126,7 +127,16 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("unknown scope %q (want identity, work, voice, preferences or projects)", *scope)
 	}
 	path := *dbPath
-	if path == "" {
+	if *dryRun {
+		// Dry run: a throwaway database and checkpoint directory, so the real
+		// store and its checkpoints are never touched.
+		tmp, terr := os.MkdirTemp("", "sephira-dry-run-")
+		if terr != nil {
+			return fmt.Errorf("dry run dir: %w", terr)
+		}
+		defer os.RemoveAll(tmp)
+		path = filepath.Join(tmp, "dry.db")
+	} else if path == "" {
 		var err error
 		path, err = store.DefaultPath()
 		if err != nil {
@@ -179,7 +189,18 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 			failed++
 			continue
 		}
-		fmt.Fprintf(out, "%s: %d new episodes\n", src.name, n)
+		if *dryRun {
+			fmt.Fprintf(out, "%s: %d episodes (dry run)\n", src.name, n)
+		} else {
+			fmt.Fprintf(out, "%s: %d new episodes\n", src.name, n)
+		}
+	}
+	if *dryRun {
+		fmt.Fprintln(out, "dry run: nothing written, checkpoints not advanced")
+		if failed > 0 {
+			return fmt.Errorf("%d source(s) failed; see lines above", failed)
+		}
+		return nil
 	}
 	linked, linkedEpisodes, linkErr := gitlink.Run(ctx, st, time.Time{})
 	if linkErr != nil {
@@ -473,6 +494,7 @@ func runAudit(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("audit", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	asJSON := fs.Bool("json", false, "output rows as JSON")
+	verify := fs.Bool("verify", false, "recompute the hash chain and report the first broken row")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -490,6 +512,17 @@ func runAudit(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("open store: %w", err)
 	}
 	defer st.Close()
+	if *verify {
+		n, badSeq, ok, verr := st.VerifyAudit(ctx)
+		if verr != nil {
+			return verr
+		}
+		if !ok {
+			return fmt.Errorf("audit chain broken at seq %d (%d rows checked)", badSeq, n)
+		}
+		fmt.Fprintf(out, "audit chain ok, %d rows\n", n)
+		return nil
+	}
 	rows, err := st.ListAudit(ctx, 0)
 	if err != nil {
 		return err
