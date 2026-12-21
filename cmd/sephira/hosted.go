@@ -32,7 +32,7 @@ func validAccountID(id string) bool {
 	return true
 }
 
-func (a *accountStores) get(ctx context.Context, id string) (*store.Store, error) {
+func (a *accountStores) get(ctx context.Context, id string) (store.Data, error) {
 	if !validAccountID(id) {
 		return nil, fmt.Errorf("invalid account id")
 	}

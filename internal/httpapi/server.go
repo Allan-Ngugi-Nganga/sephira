@@ -15,11 +15,12 @@ import (
 )
 
 // StoreResolver opens the data store for one account (hosted mode).
-type StoreResolver func(ctx context.Context, userID string) (*store.Store, error)
+type StoreResolver func(ctx context.Context, userID string) (store.Data, error)
 
 // Server wires the HTTP surface to a store and the OAuth server.
 type Server struct {
-	Store *store.Store
+	Store store.Control // accounts, sessions, OAuth tables
+	Data  store.Data    // single-user data store (non-hosted mode)
 	OAuth *oauth.Server
 	Now   func() time.Time
 
@@ -34,7 +35,7 @@ type storeKey struct{}
 // New returns the single-user handler: OAuth endpoints, POST /mcp (bearer
 // required), GET /bundle (bearer required) and GET /healthz.
 func New(st *store.Store, oa *oauth.Server) http.Handler {
-	s := &Server{Store: st, OAuth: oa}
+	s := &Server{Store: st, Data: st, OAuth: oa}
 	mux := http.NewServeMux()
 	oa.Register(mux)
 	s.routes(mux)
@@ -45,7 +46,7 @@ func New(st *store.Store, oa *oauth.Server) http.Handler {
 // surface plus sign-up, login, logout and a home page. OAuth tables, accounts
 // and sessions live in control; each account's memory lives in the store the
 // resolver returns for its id.
-func NewHosted(control *store.Store, oa *oauth.Server, resolve StoreResolver, secureCookies bool) http.Handler {
+func NewHosted(control store.Control, oa *oauth.Server, resolve StoreResolver, secureCookies bool) http.Handler {
 	s := &Server{
 		Store:         control,
 		OAuth:         oa,
@@ -77,11 +78,11 @@ func principalFrom(ctx context.Context) oauth.Principal {
 
 // dataStore returns the resolved account store from the request context, or
 // the server's single store.
-func (s *Server) dataStore(ctx context.Context) *store.Store {
-	if st, ok := ctx.Value(storeKey{}).(*store.Store); ok && st != nil {
+func (s *Server) dataStore(ctx context.Context) store.Data {
+	if st, ok := ctx.Value(storeKey{}).(store.Data); ok && st != nil {
 		return st
 	}
-	return s.Store
+	return s.Data
 }
 
 // requireAuth rejects requests without a usable bearer access token, puts the

@@ -18,7 +18,7 @@ func TestSearchMemoryHybridWithBundledEmbedder(t *testing.T) {
 	texts := []string{"a small cat sleeps on the mat", "quarterly tax filings for the company"}
 	var ids []string
 	for _, text := range texts {
-		ep, err := s.store.AddEpisode(ctx, store.Episode{Source: "test", Role: "user", TS: time.Now().UTC(), Text: text})
+		ep, err := testDB(t, s).AddEpisode(ctx, store.Episode{Source: "test", Role: "user", TS: time.Now().UTC(), Text: text})
 		if err != nil {
 			t.Fatalf("add: %v", err)
 		}
@@ -28,7 +28,7 @@ func TestSearchMemoryHybridWithBundledEmbedder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("embed: %v", err)
 	}
-	if err := s.store.PutEmbeddings(ctx, local.ModelName, ids, vecs); err != nil {
+	if err := testDB(t, s).PutEmbeddings(ctx, local.ModelName, ids, vecs); err != nil {
 		t.Fatalf("put: %v", err)
 	}
 	out, err := s.HandleSearch(ctx, SearchInput{Query: "kitten playing with yarn"})

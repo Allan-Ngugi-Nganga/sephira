@@ -55,7 +55,7 @@ type SearchOutput struct {
 // Server holds the tool handlers. scopes and actor override the stdio
 // defaults (SEPHIRA_SCOPES and "stdio") for an authenticated HTTP principal.
 type Server struct {
-	store    *store.Store
+	store    store.Data
 	embedder embed.Embedder
 	scopes   map[string]bool
 	actor    string
@@ -140,14 +140,14 @@ func (s *Server) effectiveScopes(requested []string) ([]string, error) {
 // NewServer builds an MCP server with the Sephira tools registered. Hybrid
 // retrieval uses the bundled local embedder unless SEPHIRA_EMBED_URL and
 // SEPHIRA_EMBED_MODEL select an HTTP endpoint (or SEPHIRA_EMBED=off disables it).
-func NewServer(st *store.Store) *mcp.Server {
+func NewServer(st store.Data) *mcp.Server {
 	return newMCPServer(&Server{store: st, embedder: embed.FromEnv()})
 }
 
 // NewScopedServer builds an MCP server for one authenticated principal: the
 // granted scopes are exactly scopes (identity, work, voice, preferences,
 // projects, propose) and audit rows carry actor.
-func NewScopedServer(st *store.Store, scopes []string, actor string) *mcp.Server {
+func NewScopedServer(st store.Data, scopes []string, actor string) *mcp.Server {
 	g := map[string]bool{}
 	for _, sc := range scopes {
 		sc = strings.TrimSpace(sc)

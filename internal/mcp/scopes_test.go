@@ -64,7 +64,7 @@ func TestSearchDeniesUngrantedAndUnknownScopes(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("SEPHIRA_SCOPES", "work")
 	ctx := context.Background()
-	work, _ := seedScopedEpisodes(t, s.store, ctx)
+	work, _ := seedScopedEpisodes(t, testDB(t, s), ctx)
 
 	_, err := s.HandleSearch(ctx, SearchInput{Query: "keyword", Scopes: []string{"projects"}})
 	requireToolErrorCode(t, err, "scope_denied")
@@ -86,7 +86,7 @@ func TestSearchDefaultGrantAllowsAllScopes(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("SEPHIRA_SCOPES", "")
 	ctx := context.Background()
-	seedScopedEpisodes(t, s.store, ctx)
+	seedScopedEpisodes(t, testDB(t, s), ctx)
 
 	out, err := s.HandleSearch(ctx, SearchInput{Query: "keyword"})
 	if err != nil {
@@ -95,7 +95,7 @@ func TestSearchDefaultGrantAllowsAllScopes(t *testing.T) {
 	if len(out.Matches) != 2 {
 		t.Fatalf("default grant matches = %d, want 2", len(out.Matches))
 	}
-	rows, err := s.store.ListAudit(ctx, 0)
+	rows, err := testDB(t, s).ListAudit(ctx, 0)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("audit rows = %+v, err=%v", rows, err)
 	}
@@ -108,7 +108,7 @@ func TestSearchHidesUngrantedEpisodes(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("SEPHIRA_SCOPES", "work")
 	ctx := context.Background()
-	seedScopedEpisodes(t, s.store, ctx)
+	seedScopedEpisodes(t, testDB(t, s), ctx)
 
 	// Request with no scopes defaults to the granted read scopes.
 	out, err := s.HandleSearch(ctx, SearchInput{Query: "keyword"})
@@ -121,7 +121,7 @@ func TestSearchHidesUngrantedEpisodes(t *testing.T) {
 
 	// The hybrid leg is filtered too.
 	s.embedder = fakeEmbedder{model: "m", vec: []float32{1, 0}}
-	eps, _, err := s.store.Search(ctx, "keyword", 10, time.Time{}, time.Time{}, nil)
+	eps, _, err := testDB(t, s).Search(ctx, "keyword", 10, time.Time{}, time.Time{}, nil)
 	if err != nil {
 		t.Fatalf("unscoped search: %v", err)
 	}
@@ -131,7 +131,7 @@ func TestSearchHidesUngrantedEpisodes(t *testing.T) {
 		ids = append(ids, h.EpisodeID)
 		vecs = append(vecs, []float32{1, 0})
 	}
-	if err := s.store.PutEmbeddings(ctx, "m", ids, vecs); err != nil {
+	if err := testDB(t, s).PutEmbeddings(ctx, "m", ids, vecs); err != nil {
 		t.Fatalf("put embeddings: %v", err)
 	}
 	out, err = s.HandleSearch(ctx, SearchInput{Query: "unrelated"})
@@ -141,7 +141,7 @@ func TestSearchHidesUngrantedEpisodes(t *testing.T) {
 	if out.Retrieval != "hybrid" || len(out.Matches) != 1 {
 		t.Fatalf("hybrid output = %+v, want exactly the work episode", out)
 	}
-	rows, err := s.store.ListAudit(ctx, 0)
+	rows, err := testDB(t, s).ListAudit(ctx, 0)
 	if err != nil {
 		t.Fatalf("list audit: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestSearchAuditCarriesEffectiveScopes(t *testing.T) {
 	if _, err := s.HandleSearch(ctx, SearchInput{Query: "anything", Scopes: []string{"projects"}}); err != nil {
 		t.Fatalf("scoped search: %v", err)
 	}
-	rows, err := s.store.ListAudit(ctx, 0)
+	rows, err := testDB(t, s).ListAudit(ctx, 0)
 	if err != nil || len(rows) != 2 {
 		t.Fatalf("audit rows = %+v, err=%v", rows, err)
 	}
@@ -179,7 +179,7 @@ func TestGetEpisodeScopeDenied(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("SEPHIRA_SCOPES", "work")
 	ctx := context.Background()
-	work, projects := seedScopedEpisodes(t, s.store, ctx)
+	work, projects := seedScopedEpisodes(t, testDB(t, s), ctx)
 
 	out, err := s.HandleGetEpisode(ctx, GetEpisodeInput{ID: projects.ID})
 	requireToolErrorCode(t, err, "scope_denied")
@@ -187,7 +187,7 @@ func TestGetEpisodeScopeDenied(t *testing.T) {
 		t.Fatalf("denied episode leaked text: %q", out.Text)
 	}
 	// The denied read is still audited with no result ids.
-	rows, err := s.store.ListAudit(ctx, 0)
+	rows, err := testDB(t, s).ListAudit(ctx, 0)
 	if err != nil || len(rows) != 1 {
 		t.Fatalf("audit rows = %+v, err=%v", rows, err)
 	}
@@ -220,7 +220,7 @@ func TestGetContextScopeDenied(t *testing.T) {
 func TestRememberRequiresPropose(t *testing.T) {
 	s := newTestServer(t)
 	ctx := context.Background()
-	ep, err := s.store.AddEpisode(ctx, store.Episode{Source: "test", Role: "user", Text: "source episode"})
+	ep, err := testDB(t, s).AddEpisode(ctx, store.Episode{Source: "test", Role: "user", Text: "source episode"})
 	if err != nil {
 		t.Fatalf("add episode: %v", err)
 	}
@@ -229,7 +229,7 @@ func TestRememberRequiresPropose(t *testing.T) {
 	t.Setenv("SEPHIRA_SCOPES", "work")
 	_, err = s.HandleRemember(ctx, in)
 	requireToolErrorCode(t, err, "scope_denied")
-	props, err := s.store.ListProposals(ctx, "")
+	props, err := testDB(t, s).ListProposals(ctx, "")
 	if err != nil || len(props) != 0 {
 		t.Fatalf("denied remember created proposals: %+v err=%v", props, err)
 	}
@@ -248,7 +248,7 @@ func TestSearchWithNoReadScopesReturnsNothing(t *testing.T) {
 	s := newTestServer(t)
 	t.Setenv("SEPHIRA_SCOPES", "propose")
 	ctx := context.Background()
-	seedScopedEpisodes(t, s.store, ctx)
+	seedScopedEpisodes(t, testDB(t, s), ctx)
 
 	out, err := s.HandleSearch(ctx, SearchInput{Query: "keyword"})
 	if err != nil {

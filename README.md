@@ -187,6 +187,8 @@ as SHA-256 hashes, 30 days; login attempts are limited to 10 per 15 minutes per 
 Bootstrapping without the pages: `sephira account add <email> -name "…"` on the control
 database.
 
+Hosted mode on Postgres (opt-in): `sephira serve -hosted -store postgres` with `SEPHIRA_PG_DSN` (the application role's DSN) and optionally `SEPHIRA_PG_ADMIN_DSN` (runs the idempotent schema + RLS migration at startup). Control tables (accounts, sessions, OAuth) are shared; every data table carries `account_id` and is guarded by `FORCE ROW LEVEL SECURITY` with a policy on `current_setting('sephira.account_id')` — each account's pool pins that setting on connect, so a query cannot read another account's rows. Connect the app as a non-superuser role (e.g. `sephira_app`); tables are created by the database owner via `-pg-admin-dsn`. SQLite remains the default.
+
 Pushing a local database into a hosted account: the account signs an app in with the `sync`
 scope (plus any read scopes it wants), and `sephira sync -server <host>` sends episodes,
 active facts, boundaries and deletion tombstones in batches to `POST /v1/import`. The token

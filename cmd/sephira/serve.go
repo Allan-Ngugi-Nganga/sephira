@@ -17,6 +17,7 @@ import (
 
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/httpapi"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/oauth"
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/pgstore"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
@@ -32,22 +33,41 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	name := fs.String("name", "", "display name for the profile scope and /userinfo (optional)")
 	hosted := fs.Bool("hosted", false, "multi-account mode: sign-up/login pages and one data store per account")
 	dataDir := fs.String("data-dir", "", "hosted data directory (default <db dir>/hosted)")
+	storeKind := fs.String("store", strings.ToLower(strings.TrimSpace(os.Getenv("SEPHIRA_STORE"))), "store backend: sqlite (default) or postgres (hosted mode only)")
+	pgDSN := fs.String("pg-dsn", strings.TrimSpace(os.Getenv("SEPHIRA_PG_DSN")), "Postgres DSN for the application role (default $SEPHIRA_PG_DSN); with -store postgres")
+	pgAdminDSN := fs.String("pg-admin-dsn", strings.TrimSpace(os.Getenv("SEPHIRA_PG_ADMIN_DSN")), "Postgres DSN for migrations (default $SEPHIRA_PG_ADMIN_DSN); optional")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
+	kind := strings.ToLower(strings.TrimSpace(*storeKind))
+	if kind == "" {
+		kind = "sqlite"
+	}
+	switch kind {
+	case "sqlite", "postgres":
+	default:
+		return fmt.Errorf("unknown store %q (want sqlite or postgres)", kind)
+	}
+	if kind == "postgres" && !*hosted {
+		return fmt.Errorf("-store postgres is only supported with -hosted")
+	}
 	path := *dbPath
-	if path == "" {
+	if path == "" && kind == "sqlite" {
 		var err error
 		path, err = store.DefaultPath()
 		if err != nil {
 			return fmt.Errorf("db path: %w", err)
 		}
 	}
-	st, err := store.Open(ctx, path)
-	if err != nil {
-		return fmt.Errorf("open store: %w", err)
+	if path == "" {
+		// Postgres mode has no sqlite path; keep the signing key beside the
+		// default database unless -key is given.
+		def, err := store.DefaultPath()
+		if err != nil {
+			return fmt.Errorf("db path: %w", err)
+		}
+		path = def
 	}
-	defer st.Close()
 	key := *keyPath
 	if key == "" {
 		key = filepath.Join(filepath.Dir(path), "oauth-signing.key")
@@ -64,29 +84,77 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
-	oa := &oauth.Server{Store: st, Signer: signer, Issuer: iss, Name: strings.TrimSpace(*name)}
+	oa := &oauth.Server{Signer: signer, Issuer: iss, Name: strings.TrimSpace(*name)}
 	var handler http.Handler
-	if *hosted {
-		dir := *dataDir
-		if dir == "" {
-			dir = filepath.Join(filepath.Dir(path), "hosted")
+	cleanup := func() {}
+	if kind == "postgres" {
+		dsn := strings.TrimSpace(*pgDSN)
+		if dsn == "" {
+			ln.Close()
+			return fmt.Errorf("-store postgres needs -pg-dsn or SEPHIRA_PG_DSN")
 		}
-		stores := &accountStores{root: dir}
-		oa.CurrentUser = httpapi.SessionUser(st, nil)
+		if admin := strings.TrimSpace(*pgAdminDSN); admin != "" {
+			if err := pgstore.Migrate(ctx, admin); err != nil {
+				ln.Close()
+				return fmt.Errorf("migrate postgres: %w", err)
+			}
+		}
+		ctrl, err := pgstore.Open(ctx, dsn)
+		if err != nil {
+			ln.Close()
+			return fmt.Errorf("open postgres: %w", err)
+		}
+		oa.Store = ctrl
+		oa.CurrentUser = httpapi.SessionUser(ctrl, nil)
 		oa.LoginPath = "/login"
 		oa.NameFor = func(sub string) string {
-			a, err := st.GetAccount(context.Background(), sub)
+			a, err := ctrl.GetAccount(context.Background(), sub)
 			if err != nil {
 				return ""
 			}
 			return a.Name
 		}
-		handler = httpapi.NewHosted(st, oa, stores.get, strings.HasPrefix(iss, "https://"))
-		defer stores.closeAll()
-		fmt.Fprintf(out, "hosted mode: account data under %s\n", dir)
+		stores := newPGAccountStores(ctrl)
+		handler = httpapi.NewHosted(ctrl, oa, stores.get, strings.HasPrefix(iss, "https://"))
+		cleanup = func() {
+			stores.closeAll()
+			ctrl.Close()
+		}
+		fmt.Fprintf(out, "hosted mode: postgres store (row-level security per account)\n")
 	} else {
-		handler = httpapi.New(st, oa)
+		st, err := store.Open(ctx, path)
+		if err != nil {
+			ln.Close()
+			return fmt.Errorf("open store: %w", err)
+		}
+		oa.Store = st
+		if *hosted {
+			dir := *dataDir
+			if dir == "" {
+				dir = filepath.Join(filepath.Dir(path), "hosted")
+			}
+			stores := &accountStores{root: dir}
+			oa.CurrentUser = httpapi.SessionUser(st, nil)
+			oa.LoginPath = "/login"
+			oa.NameFor = func(sub string) string {
+				a, err := st.GetAccount(context.Background(), sub)
+				if err != nil {
+					return ""
+				}
+				return a.Name
+			}
+			handler = httpapi.NewHosted(st, oa, stores.get, strings.HasPrefix(iss, "https://"))
+			cleanup = func() {
+				stores.closeAll()
+				st.Close()
+			}
+			fmt.Fprintf(out, "hosted mode: account data under %s\n", dir)
+		} else {
+			handler = httpapi.New(st, oa)
+			cleanup = func() { st.Close() }
+		}
 	}
+	defer cleanup()
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,

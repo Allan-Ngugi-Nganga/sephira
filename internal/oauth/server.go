@@ -30,7 +30,7 @@ const (
 
 // Server is the OAuth 2.1 authorization server.
 type Server struct {
-	Store  *store.Store
+	Store  store.Control
 	Signer *Signer
 	Issuer string // e.g. http://127.0.0.1:7837, no trailing slash
 	Now    func() time.Time
