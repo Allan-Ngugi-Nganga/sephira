@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-21
+
+### Added
+
+- Hosted audit page: `GET /audit` (session-gated, linked from the home page) shows the
+  signed-in account's last 200 audit rows — seq, time, actor, action, scope, hit count and
+  hash prefix — from its own store, newest first.
+- `scripts/oidc-smoke.py`: end-to-end OIDC smoke test for a hosted provider; passes 19/19
+  against `https://sephira.ngugi.work` (discovery, JWKS, DCR, signup/session, PKCE
+  consent, token + `id_token` verified against the JWKS, userinfo, `/bundle`, `/mcp`,
+  refresh rotation, reuse rejection).
+
+### Changed
+
+- Hosted provider redeployed: `https://sephira.ngugi.work` runs the current release.
+
 ### Added
 
 - Hosted audit page: `GET /audit` (session-gated, linked from the home page) shows the
