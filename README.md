@@ -101,6 +101,7 @@ sephira boundary list [-db path]
 sephira boundary remove <id> [-db path]
 sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for hosted mode; password on stdin
 sephira account list [-db path]
+sephira sync -server https://memory.example [-token-file path] [-db local.db] [-batch 500]
 sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
@@ -138,6 +139,12 @@ Sessions are HttpOnly, SameSite=Lax cookies (Secure when the issuer is https), s
 as SHA-256 hashes, 30 days; login attempts are limited to 10 per 15 minutes per client.
 Bootstrapping without the pages: `sephira account add <email> -name "…"` on the control
 database.
+
+Pushing a local database into a hosted account: the account signs an app in with the `sync`
+scope (plus any read scopes it wants), and `sephira sync -server <host>` sends episodes,
+active facts and boundaries in batches to `POST /v1/import`. The token comes from
+`$SEPHIRA_TOKEN` or `-token-file`. Import is idempotent by id, so re-running sync only adds
+what is new; one audit row `sync` is written per request.
 
 With `openid` in the grant the token endpoint also returns an `id_token` (`sub`, `aud`,
 `nonce`; `name` when `profile` is granted and `-name` was set); `GET /userinfo` returns the

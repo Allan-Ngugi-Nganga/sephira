@@ -40,6 +40,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added (hosted mode)
 
+- `sync` scope (shown on the consent screen as "Import your data") and `POST /v1/import`:
+  idempotent-by-id import of episodes, active facts and boundaries into the caller's store
+  (max 5000 items per array, 32 MiB body); returns per-type `received / imported / existing`
+  counts; one audit row `action: "sync"` with the number of new rows per request; 403
+  `scope_denied` without the scope.
+- `sephira sync -server URL [-token-file path] [-db path] [-batch n]`: exports the local
+  database (all episodes, active facts, boundaries) and posts it in batches; reads the
+  access token from `$SEPHIRA_TOKEN` or `-token-file` (never from the command line).
+- Store import helpers: `AllEpisodes`, `ImportEpisode`, `ImportFact`, `ImportBoundary`
+  (preserve ids, skip existing rows, reject non-active facts).
+
 - `sephira serve -hosted [-data-dir dir]`: sign-up (`/signup`), login (`/login`), logout
   (`/logout`) and a home page showing the signed-in account and the issuer URL. Accounts,
   sessions and OAuth tables live in the control database; each account's memory is
