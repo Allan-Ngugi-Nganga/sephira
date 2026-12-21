@@ -13,7 +13,7 @@ Cursor, Codex, Hermes and the rest already write to disk, keeps them in one loca
 store, and hands any MCP client a scoped slice of it, with an audit trail and a way
 to revoke.
 
-Status: **v0.16.0.** Capture, search, facts, consent (OAuth 2.1 + OIDC), negative
+Status: **v0.17.0.** Capture, search, facts, consent (OAuth 2.1 + OIDC), negative
 context, hosted accounts, sync and forgetting run end to end.
 
 **Website:** <https://ngugi.work/sephira/> · **Hosted provider:** <https://sephira.ngugi.work> See
