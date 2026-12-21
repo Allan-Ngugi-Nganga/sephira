@@ -279,7 +279,9 @@ The same server is a minimal OpenID Provider:
 When the granted scope includes `openid`, `POST /oauth/token` also returns `id_token`:
 JWT EdDSA with `iss`, `sub`, `aud` (the client id), `iat`, `exp`, `nonce` (echoed from
 the authorize request when present), and `name` when `profile` is granted and the
-server has a display name. `openid` and `profile` grant no memory content.
+server has a display name. `openid` and `profile` grant no memory content. `sub` is
+`usr_local` in single-user mode and the account id (`usr_…`) in hosted mode, where
+`/oauth/authorize` requires a signed-in session.
 
 ## 6. Errors
 
