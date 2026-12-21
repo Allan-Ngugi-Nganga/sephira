@@ -30,7 +30,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
 }
 
 func main() {
@@ -47,6 +47,8 @@ func main() {
 		err = runServe(ctx, os.Args[2:], os.Stdout)
 	case "grants":
 		err = runGrants(ctx, os.Args[2:], os.Stdout)
+	case "boundary":
+		err = runBoundary(ctx, os.Args[2:], os.Stdout)
 	case "capture":
 		err = runCapture(ctx, os.Args[2:], os.Stdout)
 	case "audit":

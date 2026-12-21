@@ -29,6 +29,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	addr := fs.String("addr", "127.0.0.1:7837", "listen address")
 	issuer := fs.String("issuer", "", "public base URL (default http://<addr>)")
 	keyPath := fs.String("key", "", "Ed25519 signing key file (default <db dir>/oauth-signing.key)")
+	name := fs.String("name", "", "display name for the profile scope and /userinfo (optional)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -61,7 +62,7 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
-	oa := &oauth.Server{Store: st, Signer: signer, Issuer: iss}
+	oa := &oauth.Server{Store: st, Signer: signer, Issuer: iss, Name: strings.TrimSpace(*name)}
 	srv := &http.Server{
 		Handler:           httpapi.New(st, oa),
 		ReadHeaderTimeout: 10 * time.Second,
