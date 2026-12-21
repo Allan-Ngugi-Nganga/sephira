@@ -44,7 +44,7 @@ func newHostedEnv(t *testing.T) *hostedEnv {
 	e := &hostedEnv{t: t, control: control, now: time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)}
 	var mu sync.Mutex
 	stores := map[string]*store.Store{}
-	e.resolve = func(ctx context.Context, id string) (*store.Store, error) {
+	e.resolve = func(ctx context.Context, id string) (store.Data, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		if st, ok := stores[id]; ok {
@@ -115,6 +115,20 @@ func (e *hostedEnv) do(c *http.Client, method, path string, form url.Values) (*h
 	b, _ := io.ReadAll(resp.Body)
 	resp.Body.Close()
 	return resp, string(b)
+}
+
+// store resolves an account store for tests that seed it directly.
+func (e *hostedEnv) store(t *testing.T, ctx context.Context, id string) *store.Store {
+	t.Helper()
+	d, err := e.resolve(ctx, id)
+	if err != nil {
+		t.Fatalf("resolve %s: %v", id, err)
+	}
+	st, ok := d.(*store.Store)
+	if !ok {
+		t.Fatalf("resolve %s: not a SQLite store", id)
+	}
+	return st
 }
 
 func (e *hostedEnv) signup(c *http.Client, email, name, password string) string {
@@ -363,14 +377,8 @@ func TestHostedOIDCFlowAndIsolation(t *testing.T) {
 	}
 
 	// Each account's memory lives in its own store.
-	stA, err := e.resolve(ctx, aliceID)
-	if err != nil {
-		t.Fatalf("resolve alice: %v", err)
-	}
-	stB, err := e.resolve(ctx, bobID)
-	if err != nil {
-		t.Fatalf("resolve bob: %v", err)
-	}
+	stA := e.store(t, ctx, aliceID)
+	stB := e.store(t, ctx, bobID)
 	epA, err := stA.AddEpisode(ctx, store.Episode{Source: "test", Role: "user", TS: e.now, Scope: "work", Text: "alice private work note zebra"})
 	if err != nil {
 		t.Fatalf("add alice episode: %v", err)

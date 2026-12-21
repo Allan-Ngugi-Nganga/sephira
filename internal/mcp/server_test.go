@@ -36,7 +36,7 @@ func TestSearchMemoryNoMatch(t *testing.T) {
 		t.Fatalf("unexpected output: %+v", out)
 	}
 	// Every search call is audited, including one that returns nothing.
-	rows, err := s.store.ListAudit(ctx, 0)
+	rows, err := testDB(t, s).ListAudit(ctx, 0)
 	if err != nil {
 		t.Fatalf("list audit: %v", err)
 	}
@@ -59,7 +59,7 @@ func TestSearchMemoryNoMatch(t *testing.T) {
 func TestSearchMemoryFindsEpisode(t *testing.T) {
 	s := newTestServer(t)
 	ctx := context.Background()
-	ep, err := s.store.AddEpisode(ctx, store.Episode{
+	ep, err := testDB(t, s).AddEpisode(ctx, store.Episode{
 		Source: "claude-code",
 		Role:   "assistant",
 		TS:     time.Date(2026, 12, 15, 9, 12, 40, 0, time.UTC),
@@ -86,7 +86,7 @@ func TestSearchMemorySnippetCap(t *testing.T) {
 	s := newTestServer(t)
 	ctx := context.Background()
 	long := "needle " + strings.Repeat("x", 900)
-	if _, err := s.store.AddEpisode(ctx, store.Episode{
+	if _, err := testDB(t, s).AddEpisode(ctx, store.Episode{
 		Source: "hermes", Role: "user", TS: time.Now().UTC(), Text: long,
 	}); err != nil {
 		t.Fatalf("add: %v", err)
@@ -113,4 +113,14 @@ func TestSearchMemoryValidation(t *testing.T) {
 			t.Fatalf("expected error for %+v", in)
 		}
 	}
+}
+
+// testDB returns the SQLite backing store for tests that seed it directly.
+func testDB(t *testing.T, s *Server) *store.Store {
+	t.Helper()
+	st, ok := s.store.(*store.Store)
+	if !ok {
+		t.Fatalf("test store is not SQLite")
+	}
+	return st
 }

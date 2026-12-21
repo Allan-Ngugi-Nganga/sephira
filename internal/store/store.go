@@ -445,6 +445,17 @@ func (s *Store) AddEpisode(ctx context.Context, e Episode) (Episode, error) {
 	return e, nil
 }
 
+// DeriveEpisodeID returns the deterministic content id an episode would get.
+func DeriveEpisodeID(e Episode) string { return episodeID(e) }
+
+// AuditHash is the chain hash for row e given the previous row's hash.
+func AuditHash(prevHash string, e AuditEntry) (string, error) {
+	return auditHash(prevHash, auditRowOf(e))
+}
+
+// AuditRow returns the canonical row hashed into the chain.
+func AuditRow(e AuditEntry) map[string]any { return auditRowOf(e) }
+
 // GetEpisode returns the episode with the given id.
 func (s *Store) GetEpisode(ctx context.Context, id string) (Episode, error) {
 	var e Episode

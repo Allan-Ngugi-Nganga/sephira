@@ -32,7 +32,7 @@ func (s *Server) timeNow() time.Time {
 
 // SessionUser returns a CurrentUser callback for oauth.Server: it maps the
 // request's session cookie to an account id through the control store.
-func SessionUser(control *store.Store, now func() time.Time) func(*http.Request) (string, bool) {
+func SessionUser(control store.Control, now func() time.Time) func(*http.Request) (string, bool) {
 	return func(r *http.Request) (string, bool) {
 		c, err := r.Cookie(sessionCookieName)
 		if err != nil || c.Value == "" {

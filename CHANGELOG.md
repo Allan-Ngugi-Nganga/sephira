@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Postgres + row-level security backend for hosted mode (issue #84): `internal/store`
+  gains `Data` and `Control` interfaces (MCP, HTTP API and OAuth server now take those,
+  not `*store.Store`); `internal/pgstore` implements them with mirrored tables, a
+  generated `tsvector` ('simple') full-text column (GIN), `bytea` vectors ranked in Go,
+  a per-account advisory-locked audit hash chain, and `FORCE ROW LEVEL SECURITY` on
+  every data table keyed on `current_setting('sephira.account_id')`. Per-account pools
+  pin that setting on connect so isolation is enforced by the database. `sephira serve
+  -hosted -store postgres` (env `SEPHIRA_PG_DSN`, optional `SEPHIRA_PG_ADMIN_DSN` to
+  run `pgstore.Migrate` at startup) selects it; SQLite remains the default. CI adds a
+  Postgres service job running the pgstore conformance tests (control plane, RLS
+  isolation, data/search/audit/tombstones); verified locally with the full OIDC hosted
+  flow (19/19 smoke checks) against Postgres 19.
+
 ## [0.17.0] - 2026-12-21
 
 ### Added

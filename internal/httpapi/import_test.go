@@ -133,8 +133,8 @@ func TestHostedImportIsolation(t *testing.T) {
 	}
 
 	// The imported episode lives in alice's store only, and only she can search it.
-	stA, _ := e.resolve(ctx, aliceID)
-	stB, _ := e.resolve(ctx, bobID)
+	stA := e.store(t, ctx, aliceID)
+	stB := e.store(t, ctx, bobID)
 	if _, err := stA.GetEpisode(ctx, "e_sync1"); err != nil {
 		t.Fatalf("alice store missing imported episode: %v", err)
 	}

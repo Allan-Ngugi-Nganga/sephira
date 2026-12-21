@@ -87,7 +87,7 @@ demonstrable in under a minute.
   OIDC flow already passes against the hosted provider)
 - ~~Bundled local embedding model~~ — shipped (issue #82): `internal/embed/local` (potion-base-8M int8, offline, default)
 - ~~Deletion (`sephira forget`) and tombstone propagation on sync~~ — shipped in v0.14.0 (issue #83)
-- Hosted mode at scale: Postgres + RLS behind the same interface — issue #84
+- ~~Hosted mode at scale: Postgres + RLS behind the same interface~~ — shipped (#84): `internal/pgstore`, opt-in `-store postgres`
 - Good first issues: none open from the original batch — #66 (client guide,
   `docs/clients.md`) and #73 (architecture page, `docs/architecture.md`) shipped
 

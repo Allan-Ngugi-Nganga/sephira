@@ -98,9 +98,19 @@ return them so an agent can see what it must not say. See ADR-7.
 
 One SQLite file per context (local mode: `~/.local/share/sephira/sephira.db`; hosted
 mode: one control DB + one file per account under `<data-dir>/users/<id>/`). WAL,
-`busy_timeout`, one connection. The scale path is Postgres + row-level security behind
-the same store surface (ADR-1, issue #84). Checkpoints are per database
-(`<db>.checkpoints/`).
+`busy_timeout`, one connection. Checkpoints are per database (`<db>.checkpoints/`).
+
+Postgres (opt-in, hosted mode only): `internal/pgstore` implements the same `store.Data`
+and `store.Control` interfaces (`internal/store/iface.go`). Control tables (accounts,
+sessions, OAuth) are unscoped; every data table carries `account_id` and has
+`ENABLE`/`FORCE ROW LEVEL SECURITY` with a policy on
+`current_setting('sephira.account_id')`. `pgstore.Open` returns the control handle;
+`ForAccount(id)` creates a pool whose `AfterConnect` pins `sephira.account_id`, so the
+database itself — not a WHERE clause — enforces isolation. The app role must be a
+non-superuser (RLS is not applied to superusers); migrations (`pgstore.Migrate`) run as
+the owner via `SEPHIRA_PG_ADMIN_DSN`. Full-text search uses a generated `tsvector`
+('simple') column with GIN; vectors are stored as `bytea` and ranked in Go (no pgvector
+dependency). CI runs the same conformance suite against a Postgres service container.
 
 ## Decisions and contracts
 
