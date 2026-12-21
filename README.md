@@ -120,7 +120,7 @@ Most memory tools for agents answer "what did we talk about?". Sephira also answ
 | Antigravity (desktop app 2.x / IDE / agy CLI) | verified on real files (macOS, Antigravity IDE 2.8.0: 28 transcripts → 1,063 episodes): reads `~/.gemini/antigravity*`, workspace from `conversation_summaries.db`, turns from `brain/<id>/.system_generated/logs/transcript_full.jsonl` (USER_INPUT → user, PLANNER_RESPONSE → assistant) |
 | Scope enforcement | episodes carry a `scope` (`sephira capture -scope`; new episodes default to `work`, existing ones keep their scope unless re-tagged explicitly); the MCP server's granted scopes come from `SEPHIRA_SCOPES` (unset grants all five + `propose`); results are filtered, out-of-scope calls fail with `scope_denied`, and refusals are audited as `*_denied` |
 | Secret redaction | always on: keys, tokens, JWTs, bearer and URL credentials, `password=`-style pairs become `[REDACTED:<kind>]` before hashing, storing and FTS indexing; rows captured before redaction existed are scrubbed once on first open (ids kept, stale embeddings dropped for `sephira index`, fact/proposal claims and quotes included) |
-| Hybrid search | FTS5 BM25 plus embeddings fused with RRF when `SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` point at an OpenAI-compatible endpoint; keyword-only otherwise |
+| Hybrid search | FTS5 BM25 plus embeddings fused with RRF; the bundled local model (`local/potion-base-8M`) is the default, `SEPHIRA_EMBED_URL`/`SEPHIRA_EMBED_MODEL` select an HTTP endpoint, `SEPHIRA_EMBED=off` turns vectors off (keyword-only) |
 | Fact integrity | keyed facts carry immutable `fact_revisions`; a stale `expected_revision` is refused with error code `conflict`; `evidence_quote` is checked on read and stale/unverifiable facts are hidden from `get_context` |
 | Commit links | `sephira link` (also run after capture) links git commits within 2 minutes before to 20 minutes after an episode; `get_episode` returns them |
 | OAuth 2.1 + HTTP transport | `sephira serve` exposes OAuth 2.1 (dynamic client registration, PKCE S256 consent screen, 15-minute EdDSA access tokens, rotating 30-day refresh tokens, revocation), `POST /mcp` over stateless Streamable HTTP and `GET /bundle` behind a bearer token; grants are managed with `sephira grants list` / `sephira grants revoke <id>` |
@@ -160,9 +160,12 @@ Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkp
 `SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`,
 `SEPHIRA_ANTIGRAVITY_DIR` (default `~/.gemini/antigravity`; the other surfaces
 `antigravity-ide` and `antigravity-cli` are scanned when present).
-Hybrid search is opt-in: set `SEPHIRA_EMBED_URL` (OpenAI-compatible base URL, e.g.
-`http://localhost:11434/v1`), `SEPHIRA_EMBED_MODEL`, and optionally `SEPHIRA_EMBED_API_KEY`, then run
-`sephira index` once to embed existing episodes. `sephira link` attaches git commits to episodes
+Hybrid search works out of the box: a bundled offline embedding model
+(`potion-base-8M`, Model2Vec, int8, MIT — adds about 7.7 MB to the binary) embeds text with no
+network and no configuration; run `sephira index` once to embed existing episodes. To use an
+OpenAI-compatible endpoint instead (e.g. Ollama at `http://localhost:11434/v1`), set
+`SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` (plus optional `SEPHIRA_EMBED_API_KEY`); set
+`SEPHIRA_EMBED=off` for keyword-only search. `sephira link` attaches git commits to episodes
 from the episode's project directory.
 Scopes: `SEPHIRA_SCOPE` sets the default capture scope (also `-scope`), and `SEPHIRA_SCOPES`
 restricts what the MCP server may return over stdio (default: all five read scopes plus `propose`).

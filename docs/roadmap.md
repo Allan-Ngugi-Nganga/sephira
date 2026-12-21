@@ -85,7 +85,7 @@ demonstrable in under a minute.
   CLI, Cline, Roo Code, Windsurf, OpenCode) — issue #28
 - "Continue with your context" demo with an off-the-shelf OIDC client (the scripted
   OIDC flow already passes against the hosted provider)
-- Bundled local embedding model — issue #82
+- ~~Bundled local embedding model~~ — shipped (issue #82): `internal/embed/local` (potion-base-8M int8, offline, default)
 - ~~Deletion (`sephira forget`) and tombstone propagation on sync~~ — shipped in v0.14.0 (issue #83)
 - Hosted mode at scale: Postgres + RLS behind the same interface — issue #84
 - Good first issues: none open from the original batch — #66 (client guide,

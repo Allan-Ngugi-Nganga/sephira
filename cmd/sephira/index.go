@@ -23,7 +23,7 @@ func runIndex(ctx context.Context, args []string, out io.Writer) error {
 	}
 	embedder := embed.FromEnv()
 	if embedder == nil {
-		return fmt.Errorf("no embedding endpoint configured: set SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL")
+		return fmt.Errorf("embeddings are disabled (SEPHIRA_EMBED=off); unset it to use the bundled model or set SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL")
 	}
 	path := *dbPath
 	if path == "" {

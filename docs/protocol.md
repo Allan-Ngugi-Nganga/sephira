@@ -17,8 +17,10 @@ Status: draft. Changes are additive until v1.0.
 Configuration on the server side: `SEPHIRA_DB` (path to SQLite file, default
 `~/.local/share/sephira/sephira.db`), `SEPHIRA_CAPTURE` (comma-separated source ids to
 enable at startup), `SEPHIRA_SCOPES` (granted scopes, comma or space separated; unset
-means all five read scopes plus `propose`), and for hybrid search `SEPHIRA_EMBED_URL`,
-`SEPHIRA_EMBED_MODEL`, optional `SEPHIRA_EMBED_API_KEY`.
+means all five read scopes plus `propose`), and for hybrid search: the bundled local
+model is used by default; `SEPHIRA_EMBED_URL` + `SEPHIRA_EMBED_MODEL` (optional
+`SEPHIRA_EMBED_API_KEY`) select an OpenAI-compatible endpoint; `SEPHIRA_EMBED=off`
+disables vectors.
 
 Versioning: the server reports `Implementation{Name: "sephira", Version: "0.x.y"}`.
 Tool names and field names are stable; new optional fields may be added in a minor

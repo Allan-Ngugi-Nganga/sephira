@@ -54,8 +54,9 @@ flowchart LR
 - `internal/auth` — argon2id password hashing for hosted accounts.
 - `internal/redact` — secret redaction applied at the single `AddEpisode` choke point
   before hashing, storing and FTS indexing.
-- `internal/embed` — optional embeddings client (OpenAI-compatible endpoint) for hybrid
-  search.
+- `internal/embed` — embeddings for hybrid search: `internal/embed/local` is the bundled
+  offline model (potion-base-8M, int8, default), `internal/embed` also has the optional
+  OpenAI-compatible HTTP client selected by `SEPHIRA_EMBED_URL`/`SEPHIRA_EMBED_MODEL`.
 - `internal/gitlink` — links git commits to episodes by project directory and time window.
 
 ## A scoped read, end to end
