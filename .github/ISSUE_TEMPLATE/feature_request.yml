@@ -1,0 +1,15 @@
+name: Feature request
+description: A capture source, client guide, CLI feature or protocol change
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would help
+      description: For a new capture source, say which tool, which OS and where its history lives (a small sample path helps).
