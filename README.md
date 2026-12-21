@@ -19,9 +19,12 @@ context, hosted accounts and sync run end to end. See
 
 ## Demo
 
-<!-- docs/demo.gif — 60-second screen capture, recorded on macOS. Add the GIF here before launch. -->
-> 60-second demo (recording): a fresh chat answers *"what am I working on?"* from what
-> another agent wrote on this machine — then a scope you turned off returns `scope_denied`.
+![Sephira in 32 seconds: capture Antigravity's history, a fresh Claude chat answers from it with search_memory, and the read shows up in sephira audit](docs/demo.gif)
+
+_32 seconds, silent. `sephira capture -source antigravity` imports 1,077 episodes from
+Google Antigravity's transcripts; a new Claude chat calls `search_memory` and answers
+from them; `sephira audit` shows the read on the record. Prefer video?
+[`docs/demo.mp4`](docs/demo.mp4)._
 
 ## Works with
 
