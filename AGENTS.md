@@ -12,8 +12,9 @@ already write to disk, derive a versioned memory, and serve scoped slices over M
 
 1. `docs/problem.md` — who this is for, non-goals
 2. `docs/design.md` — data model, invariants, failure modes, ADRs
-3. `docs/protocol.md` — the contract: tools, scopes, errors, auth
-4. `docs/roadmap.md` — what is in the current version
+3. `docs/architecture.md` — packages, a scoped read end to end, the audit chain
+4. `docs/protocol.md` — the contract: tools, scopes, errors, auth
+5. `docs/roadmap.md` — what is in the current version
 
 The protocol and the invariants in `docs/design.md` §3 are the contract. Do not
 change either without an ADR in `docs/design.md` §7.

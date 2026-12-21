@@ -88,7 +88,8 @@ demonstrable in under a minute.
 - Bundled local embedding model — issue #82
 - ~~Deletion (`sephira forget`) and tombstone propagation on sync~~ — shipped in v0.14.0 (issue #83)
 - Hosted mode at scale: Postgres + RLS behind the same interface — issue #84
-- Good first issues left (#66, #73): client setup guide, architecture page
+- Good first issues: none open from the original batch — #66 (client guide,
+  `docs/clients.md`) and #73 (architecture page, `docs/architecture.md`) shipped
 
 ## Later, only if users ask
 
