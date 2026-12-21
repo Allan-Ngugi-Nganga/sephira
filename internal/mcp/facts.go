@@ -180,7 +180,7 @@ func (s *Server) HandleGetContext(ctx context.Context, in GetContextInput) (GetC
 		resultIDs = append(resultIDs, f.ID)
 	}
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
-		Actor:       "stdio",
+		Actor:       s.who(),
 		Action:      "read",
 		Scope:       scope,
 		ResultIDs:   resultIDs,
@@ -295,7 +295,7 @@ func (s *Server) HandleRemember(ctx context.Context, in RememberInput) (Remember
 		return out, internalError()
 	}
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
-		Actor:       "stdio",
+		Actor:       s.who(),
 		Action:      "propose",
 		Scope:       scope,
 		ResultIDs:   []string{p.ID},
