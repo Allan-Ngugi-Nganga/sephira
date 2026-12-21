@@ -160,6 +160,12 @@ These must hold in every implementation, and tests exist for each:
   token budget. The server guarantees delivery, not the model's compliance. Rejected:
   negative facts mixed into `facts` (retrieval would return or rank them) and
   prompt-only rules (no audit, no removal, leaked as content).
+- *ADR-8 Hosted isolation is one SQLite file per account behind a control DB.*
+  Accounts, sessions and the OAuth tables live in a control database; an account's
+  episodes, facts, boundaries and audit live in `<data-dir>/users/<id>/sephira.db`.
+  Rejected for now: `user_id` columns plus RLS in one shared database (needs
+  Postgres; the file boundary is simpler to reason about and to export). Postgres +
+  RLS stays the scale path (ADR-1).
 
 ## 8. Scale assumption
 

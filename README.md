@@ -98,6 +98,8 @@ sephira grants [-db path] [list | revoke <id>]
 sephira boundary add "<rule>" [-scope identity|work|voice|preferences|projects] [-db path]
 sephira boundary list [-db path]
 sephira boundary remove <id> [-db path]
+sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for hosted mode; password on stdin
+sephira account list [-db path]
 sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]

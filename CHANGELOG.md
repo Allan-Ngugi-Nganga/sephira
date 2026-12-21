@@ -42,6 +42,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The MCP server can be built for one authenticated principal (`mcp.NewScopedServer`) instead of
   reading `SEPHIRA_SCOPES`; stdio behaviour is unchanged.
+- OAuth grants carry `user_id` (default `usr_local`) for the hosted multi-account path.
+
+### Added (hosted accounts, groundwork)
+
+- Migration v10: `accounts(id, email UNIQUE, name, password_hash, created_at)` and
+  `sessions(token_hash, account_id, created_at, expires_at, revoked_at)`.
+- `internal/auth`: argon2id password hashing (19 MiB, t=2, p=1, PHC string format) using
+  `golang.org/x/crypto/argon2` — the dependency exists because the standard library has
+  no password KDF and hand-rolled hashing is not acceptable for account passwords.
+- `sephira account add <email> [-name "Display Name"]` (password read from stdin) and
+  `sephira account list` for bootstrapping accounts.
 
 ## [0.8.0] - 2026-12-20
 
