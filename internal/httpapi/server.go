@@ -67,6 +67,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	})
 	mux.Handle("POST /mcp", s.requireAuth(s.mcpHandler()))
 	mux.Handle("GET /bundle", s.requireAuth(http.HandlerFunc(s.handleBundle)))
+	mux.Handle("POST /v1/import", s.requireAuth(http.HandlerFunc(s.handleImport)))
 }
 
 func principalFrom(ctx context.Context) oauth.Principal {
