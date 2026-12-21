@@ -141,6 +141,8 @@ sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for 
 sephira account list [-db path]
 sephira sync -server https://memory.example [-token-file path] [-db local.db] [-batch 500]
 sephira forget <episode-id|fact-id> [-db path]
+sephira export -out bundle.json [-db path]
+sephira import -in bundle.json [-db path]
 sephira doctor [-json]
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects] [-dry-run]
@@ -198,7 +200,10 @@ salary."` stores a rule that every `get_context` and `/bundle` response carries 
 `boundaries`, outside the token budget. The server guarantees the rule is delivered and
 never treated as a fact; it cannot make a model obey it.
 
-`sephira doctor` prints where each capture source looks for history, whether that path
+`sephira export -out bundle.json` writes every episode, active fact and non-revoked boundary to
+a `0600` JSON file (`{"version":1,"episodes":[...],"facts":[...],"boundaries":[...]}`) and
+`sephira import -in bundle.json -db new.db` loads it into another database, idempotent by id
+(a second import adds nothing). `sephira doctor` prints where each capture source looks for history, whether that path
 exists and how many session files it holds — run it first when a capture reports zero; `-json`
 gives the same rows as JSON (`name`, `path`, `exists`, `files`, `error?`). `sephira audit
 -verify` walks the audit hash chain and reports `audit chain ok, N rows` or the first broken
