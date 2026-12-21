@@ -20,6 +20,7 @@ const (
 	sessionCookieName = "sephira_session"
 	sessionTTL        = 30 * 24 * time.Hour
 	maxPasswordLen    = 256
+	auditPageLimit    = 200
 )
 
 func (s *Server) timeNow() time.Time {
@@ -166,6 +167,7 @@ func (s *Server) registerAuthRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /login", s.handleLoginGet)
 	mux.HandleFunc("POST /login", s.handleLoginPost)
 	mux.HandleFunc("POST /logout", s.handleLogout)
+	mux.HandleFunc("GET /audit", s.handleAuditPage)
 	mux.HandleFunc("GET /{$}", s.handleHome)
 }
 
@@ -187,8 +189,25 @@ type homeView struct {
 	SignupOK bool
 }
 
+type auditRowView struct {
+	Seq     int64
+	Time    string
+	Actor   string
+	Action  string
+	Scope   string
+	Results int
+	Hash    string
+}
+
+type auditView struct {
+	Email string
+	Rows  []auditRowView
+	Limit int
+}
+
 var authTmpl = template.Must(template.New("auth").Parse(authPageHTML))
 var homeTmpl = template.Must(template.New("home").Parse(homePageHTML))
+var auditTmpl = template.Must(template.New("audit").Parse(auditPageHTML))
 
 const authCSS = `:root { color-scheme: dark; }
   * { box-sizing: border-box; }
@@ -240,7 +259,38 @@ const homePageHTML = `<!doctype html>
   <p class="mono">Add Sephira as an OpenID provider</p>
   <p><code>{{.Issuer}}</code></p>
   <p class="lede">Any app that lets you sign in with an OpenID Provider (issuer above) will show you the scopes it wants, and you choose what it may see.</p>
+  <p class="alt"><a href="/audit">Audit log</a> — every read and refusal on record.</p>
   <form method="post" action="/logout"><button type="submit">Log out</button></form>
+</main></body></html>`
+
+const auditPageHTML = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Audit log — Sephira</title>
+<style>` + authCSS + ` main { max-width: 860px; }
+  .wrap { overflow-x: auto; margin: 18px 0 26px; }
+  table { width: 100%; border-collapse: collapse; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; color: #d8cdb4; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #221d16; vertical-align: top; white-space: nowrap; }
+  th { font-weight: 500; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: #9c8f78; }
+  td.num, th.num { text-align: right; }
+  th.hash, td.hash { display: none; color: #9c8f78; }
+  @media (min-width: 640px) { th.hash, td.hash { display: table-cell; } }
+  .none { color: #b8ad97; }
+</style></head>
+<body><main>
+  <p class="mono">Sephira — audit log</p>
+  <h1>Every read, on the record.</h1>
+  <p class="lede">The last {{.Limit}} rows for {{.Email}}, newest first. Searches, context reads and refusals all land here, hash-chained in order.</p>
+  {{if .Rows}}
+  <div class="wrap"><table>
+    <thead><tr><th>#</th><th>When (UTC)</th><th>Actor</th><th>Action</th><th>Scope</th><th class="num">Hits</th><th class="hash">Hash</th></tr></thead>
+    <tbody>
+    {{range .Rows}}<tr><td>{{.Seq}}</td><td>{{.Time}}</td><td>{{.Actor}}</td><td>{{.Action}}</td><td>{{.Scope}}</td><td class="num">{{.Results}}</td><td class="hash">{{.Hash}}</td></tr>{{end}}
+    </tbody>
+  </table></div>
+  {{else}}
+  <p class="none">No rows yet. When an app reads from your memory, the read shows up here.</p>
+  {{end}}
+  <p class="alt"><a href="/">Back to your account</a></p>
 </main></body></html>`
 
 func (s *Server) renderAuth(w http.ResponseWriter, v authView, status int) {
@@ -271,6 +321,46 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
 	_ = homeTmpl.Execute(w, homeView{Email: a.Email, Name: a.Name, Issuer: s.OAuth.Issuer, Account: a.ID})
+}
+
+func (s *Server) handleAuditPage(w http.ResponseWriter, r *http.Request) {
+	acct := s.sessionAccount(r)
+	if acct == "" {
+		http.Redirect(w, r, "/login?next=/audit", http.StatusFound)
+		return
+	}
+	a, err := s.Store.GetAccount(r.Context(), acct)
+	if err != nil {
+		s.clearSession(w, r)
+		http.Redirect(w, r, "/login", http.StatusFound)
+		return
+	}
+	v := auditView{Email: a.Email, Limit: auditPageLimit}
+	if s.resolve != nil {
+		st, err := s.resolve(r.Context(), acct)
+		if err != nil {
+			http.Error(w, "could not open the account store", http.StatusInternalServerError)
+			return
+		}
+		rows, err := st.ListAudit(r.Context(), auditPageLimit)
+		if err != nil {
+			http.Error(w, "could not read the audit log", http.StatusInternalServerError)
+			return
+		}
+		for _, row := range rows {
+			hash := row.Hash
+			if len(hash) > 12 {
+				hash = hash[:12]
+			}
+			v.Rows = append(v.Rows, auditRowView{Seq: row.Seq, Time: row.TS, Actor: row.Actor, Action: row.Action, Scope: row.Scope, Results: row.ResultCount, Hash: hash})
+		}
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'")
+	_ = auditTmpl.Execute(w, v)
 }
 
 func (s *Server) handleSignupGet(w http.ResponseWriter, r *http.Request) {

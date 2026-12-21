@@ -168,7 +168,7 @@ OAuth access token. The Ed25519 signing key is created at `<db dir>/oauth-signin
 <id>` invalidates its access and refresh tokens on the next request.
 
 Hosted mode (`sephira serve -hosted`): the same server also serves `/signup`, `/login`,
-`/logout` and a home page. Accounts, sessions and the OAuth tables live in the `-db`
+`/logout`, a home page and `/audit` (the signed-in account's own audit log, last 200 rows). Accounts, sessions and the OAuth tables live in the `-db`
 control database; each account's memory is one SQLite file under
 `<data-dir>/users/<account id>/sephira.db` (default data dir: `<db dir>/hosted`).
 `/oauth/authorize` requires a signed-in session (otherwise it redirects to
