@@ -9,6 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Bundled local embedding model (issue #82): `internal/embed/local` embeds text
+  offline with a quantised Model2Vec model (`potion-base-8M`, 29,528 × 256 int8,
+  MIT) compiled into the binary (~7.7 MB), reproducing the model's BERT WordPiece
+  preprocessing in Go. `embed.FromEnv()` now returns it by default; embeddings are
+  only disabled with `SEPHIRA_EMBED=off`, and `SEPHIRA_EMBED_URL` +
+  `SEPHIRA_EMBED_MODEL` still select an OpenAI-compatible endpoint instead.
+  `sephira index` works with no configuration; hybrid search (FTS5 + vectors via
+  RRF) is on by default. Vectors are stored under the model name
+  `local/potion-base-8M`.
+
+### Added
+
 - `docs/clients.md`: copy-paste MCP configuration for Claude Code, Claude Desktop, Cursor,
   Zed, Codex CLI, Gemini CLI, Windsurf, Cline, Roo Code, OpenCode and Hermes, plus the
   hosted HTTP endpoint and troubleshooting notes; flags that only Claude Desktop was

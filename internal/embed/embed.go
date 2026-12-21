@@ -1,5 +1,8 @@
-// Package embed computes dense embeddings for episode text using an optional
-// OpenAI-compatible HTTP endpoint (Ollama, TEI, vLLM, OpenAI).
+// Package embed computes dense embeddings for episode text. By default it
+// uses the bundled offline model (internal/embed/local, potion-base-8M); an
+// OpenAI-compatible HTTP endpoint (Ollama, TEI, vLLM, OpenAI) can be selected
+// with SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL, and SEPHIRA_EMBED=off
+// disables embeddings entirely.
 package embed
 
 import (
@@ -13,6 +16,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/embed/local"
 )
 
 // Embedder turns texts into vectors. Implementations must return one vector
@@ -98,14 +103,19 @@ func (e *HTTPEmbedder) Embed(ctx context.Context, texts []string) ([][]float32, 
 	return vecs, nil
 }
 
-// FromEnv returns an HTTPEmbedder configured by SEPHIRA_EMBED_URL,
-// SEPHIRA_EMBED_MODEL and optional SEPHIRA_EMBED_API_KEY, or nil when either
-// required variable is unset.
+// FromEnv returns the configured embedder:
+//   - SEPHIRA_EMBED=off -> nil (keyword-only search; `sephira index` refuses)
+//   - SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL set -> an HTTPEmbedder calling
+//     that OpenAI-compatible endpoint (SEPHIRA_EMBED_API_KEY optional)
+//   - anything else -> the bundled local model (local.Default())
 func FromEnv() Embedder {
-	base := strings.TrimSpace(os.Getenv("SEPHIRA_EMBED_URL"))
-	model := strings.TrimSpace(os.Getenv("SEPHIRA_EMBED_MODEL"))
-	if base == "" || model == "" {
+	if strings.EqualFold(strings.TrimSpace(os.Getenv("SEPHIRA_EMBED")), "off") {
 		return nil
 	}
-	return NewHTTPEmbedder(base, model, strings.TrimSpace(os.Getenv("SEPHIRA_EMBED_API_KEY")))
+	base := strings.TrimSpace(os.Getenv("SEPHIRA_EMBED_URL"))
+	model := strings.TrimSpace(os.Getenv("SEPHIRA_EMBED_MODEL"))
+	if base != "" && model != "" {
+		return NewHTTPEmbedder(base, model, strings.TrimSpace(os.Getenv("SEPHIRA_EMBED_API_KEY")))
+	}
+	return local.Default()
 }

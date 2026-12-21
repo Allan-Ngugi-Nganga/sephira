@@ -138,7 +138,8 @@ func (s *Server) effectiveScopes(requested []string) ([]string, error) {
 }
 
 // NewServer builds an MCP server with the Sephira tools registered. Hybrid
-// retrieval is enabled when SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL are set.
+// retrieval uses the bundled local embedder unless SEPHIRA_EMBED_URL and
+// SEPHIRA_EMBED_MODEL select an HTTP endpoint (or SEPHIRA_EMBED=off disables it).
 func NewServer(st *store.Store) *mcp.Server {
 	return newMCPServer(&Server{store: st, embedder: embed.FromEnv()})
 }

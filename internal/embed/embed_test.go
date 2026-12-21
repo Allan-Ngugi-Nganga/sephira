@@ -72,17 +72,23 @@ func TestHTTPEmbedderErrors(t *testing.T) {
 }
 
 func TestFromEnv(t *testing.T) {
+	t.Setenv("SEPHIRA_EMBED", "")
 	t.Setenv("SEPHIRA_EMBED_URL", "")
 	t.Setenv("SEPHIRA_EMBED_MODEL", "")
-	if FromEnv() != nil {
-		t.Fatal("FromEnv must be nil when unset")
+	if e := FromEnv(); e == nil || e.Model() != "local/potion-base-8M" {
+		t.Fatalf("FromEnv default = %#v, want the bundled local model", e)
 	}
+	// A URL without a model falls back to the bundled model too.
 	t.Setenv("SEPHIRA_EMBED_URL", "http://localhost:11434/v1")
-	if FromEnv() != nil {
-		t.Fatal("FromEnv must be nil without model")
+	if e := FromEnv(); e == nil || e.Model() != "local/potion-base-8M" {
+		t.Fatalf("FromEnv with url only = %#v", e)
 	}
 	t.Setenv("SEPHIRA_EMBED_MODEL", "nomic-embed-text")
 	if e := FromEnv(); e == nil || e.Model() != "nomic-embed-text" {
 		t.Fatalf("FromEnv = %#v", e)
+	}
+	t.Setenv("SEPHIRA_EMBED", "off")
+	if FromEnv() != nil {
+		t.Fatal("SEPHIRA_EMBED=off must disable embeddings")
 	}
 }
