@@ -49,7 +49,8 @@ unsigned, so on macOS clear the quarantine flag once after downloading:
 xattr -d com.apple.quarantine ./sephira
 ```
 
-Connect it to any MCP client. Claude Code:
+Connect it to any MCP client — copy-paste config for each is in
+[`docs/clients.md`](docs/clients.md). Claude Code:
 
 ```sh
 claude mcp add sephira -e SEPHIRA_DB=$PWD/sephira.db -- $PWD/bin/sephira mcp
@@ -217,9 +218,11 @@ error line and the rest still capture.
 
 - [`docs/problem.md`](docs/problem.md) — the problem and non-goals
 - [`docs/design.md`](docs/design.md) — data model, invariants, failure modes, ADRs
+- [`docs/architecture.md`](docs/architecture.md) — components, a scoped read end to end, the audit chain
 - [`docs/protocol.md`](docs/protocol.md) — tools, scopes, tokens, errors
+- [`docs/clients.md`](docs/clients.md) — copy-paste config for every MCP client
 - [`docs/capture-matrix.md`](docs/capture-matrix.md) — where each agent stores history
-- [`docs/roadmap.md`](docs/roadmap.md) — v0.1 to v0.3
+- [`docs/roadmap.md`](docs/roadmap.md) — shipped versions and what is next
 - [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to work here
 
 ## Contributing

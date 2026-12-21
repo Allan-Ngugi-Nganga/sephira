@@ -353,6 +353,10 @@ the next `sync` remove the same rows from a hosted account (section 7.1).
 
 ## 9. Client configuration
 
+Copy-paste configurations for every client (Claude Code, Claude Desktop, Cursor, Zed,
+Codex CLI, Gemini CLI, Windsurf, Cline, Roo Code, OpenCode, Hermes) are collected in
+[`clients.md`](clients.md). The short form:
+
 - Claude Code: `claude mcp add sephira -- sephira mcp`
 - Cursor: `mcp.json` → `{"mcpServers": {"sephira": {"command": "sephira", "args": ["mcp"]}}}`
 - Codex CLI: `config.toml` → `[mcp_servers.sephira]` with `command = "sephira"`,

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `docs/clients.md`: copy-paste MCP configuration for Claude Code, Claude Desktop, Cursor,
+  Zed, Codex CLI, Gemini CLI, Windsurf, Cline, Roo Code, OpenCode and Hermes, plus the
+  hosted HTTP endpoint and troubleshooting notes; flags that only Claude Desktop was
+  exercised by the maintainer.
+- `docs/architecture.md`: component map with a diagram, package tour, a scoped read end
+  to end, the audit hash chain, negative context and the data/isolation model; linked
+  from the README Docs list and AGENTS.md "Read first".
+
 ## [0.16.0] - 2026-12-21
 
 ### Added
