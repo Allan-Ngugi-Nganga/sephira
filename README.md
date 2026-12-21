@@ -94,6 +94,7 @@ hermes: 0 new episodes
 ```
 sephira mcp
 sephira serve [-db path] [-addr 127.0.0.1:7837] [-issuer URL] [-key path] [-name "Display Name"]
+sephira serve -hosted [-data-dir dir] [-db control.db] [-addr addr] [-issuer URL]   # multi-account mode
 sephira grants [-db path] [list | revoke <id>]
 sephira boundary add "<rule>" [-scope identity|work|voice|preferences|projects] [-db path]
 sephira boundary list [-db path]
@@ -126,6 +127,17 @@ Over HTTP the granted scopes come from the bearer token's grant, not from `SEPHI
 OAuth access token. The Ed25519 signing key is created at `<db dir>/oauth-signing.key` (0600).
 `sephira grants list` shows each grant with its scopes, label and client; `sephira grants revoke
 <id>` invalidates its access and refresh tokens on the next request.
+
+Hosted mode (`sephira serve -hosted`): the same server also serves `/signup`, `/login`,
+`/logout` and a home page. Accounts, sessions and the OAuth tables live in the `-db`
+control database; each account's memory is one SQLite file under
+`<data-dir>/users/<account id>/sephira.db` (default data dir: `<db dir>/hosted`).
+`/oauth/authorize` requires a signed-in session (otherwise it redirects to
+`/login?next=…`), grants belong to the account, and tokens carry the account id as `sub`.
+Sessions are HttpOnly, SameSite=Lax cookies (Secure when the issuer is https), stored
+as SHA-256 hashes, 30 days; login attempts are limited to 10 per 15 minutes per client.
+Bootstrapping without the pages: `sephira account add <email> -name "…"` on the control
+database.
 
 With `openid` in the grant the token endpoint also returns an `id_token` (`sub`, `aud`,
 `nonce`; `name` when `profile` is granted and `-name` was set); `GET /userinfo` returns the

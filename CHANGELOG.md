@@ -38,6 +38,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - ADR-6 (OpenID Connect on the OAuth server) and ADR-7 (boundaries, not facts) in
   `docs/design.md`; protocol §3, §4.2, §4.6, §5.1 and §7 updated.
 
+### Added (hosted mode)
+
+- `sephira serve -hosted [-data-dir dir]`: sign-up (`/signup`), login (`/login`), logout
+  (`/logout`) and a home page showing the signed-in account and the issuer URL. Accounts,
+  sessions and OAuth tables live in the control database; each account's memory is
+  `<data-dir>/users/<id>/sephira.db`, resolved from the bearer token's `sub` for `/mcp`
+  and `/bundle`. Account ids are validated (`usr_` + 12 hex) so a token subject cannot
+  escape the data directory.
+- Sessions: opaque 32-byte tokens in an HttpOnly, SameSite=Lax (Secure over https) cookie,
+  stored as SHA-256 hashes with a 30-day expiry; logout and expiry revoke them. Login
+  attempts are limited to 10 per 15 minutes per client.
+- `/oauth/authorize` in hosted mode requires a signed-in session (`/login?next=…`
+  redirect otherwise); grants are owned by the account and access/ID tokens carry the
+  account id as `sub`; the `profile` `name` claim and `/userinfo` name come from the
+  account.
+- `store.Grant.UserID` and `oauth.Server.CurrentUser`, `LoginPath` and `NameFor` hooks.
+
 ### Changed
 
 - The MCP server can be built for one authenticated principal (`mcp.NewScopedServer`) instead of

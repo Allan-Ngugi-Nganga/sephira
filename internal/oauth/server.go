@@ -36,6 +36,34 @@ type Server struct {
 	Now    func() time.Time
 	Sub    string // user id in token claims; default usr_local
 	Name   string // display name for the profile scope / userinfo; empty omits it
+	// NameFor, when set, returns the display name for a token subject (hosted
+	// accounts); it takes precedence over Name.
+	NameFor func(sub string) string
+	// CurrentUser returns the signed-in account id for a browser request when
+	// hosted (multi-account). Nil means single-user: every request is Sub.
+	CurrentUser func(r *http.Request) (string, bool)
+	// LoginPath, when set, sends a browser without a session to this page
+	// before the consent screen, with ?next=<authorize URL>.
+	LoginPath string
+}
+
+// currentUser resolves who is authorizing: the signed-in account in hosted
+// mode, or Sub in single-user mode.
+func (s *Server) currentUser(r *http.Request) (string, bool) {
+	if s.CurrentUser == nil {
+		return s.sub(), true
+	}
+	return s.CurrentUser(r)
+}
+
+// requireLogin redirects a browser to LoginPath when set, else 401.
+func (s *Server) requireLogin(w http.ResponseWriter, r *http.Request) {
+	if s.LoginPath != "" {
+		next := url.QueryEscape(r.URL.RequestURI())
+		http.Redirect(w, r, s.LoginPath+"?next="+next, http.StatusFound)
+		return
+	}
+	http.Error(w, "sign in required", http.StatusUnauthorized)
 }
 
 func (s *Server) now() time.Time {
@@ -53,6 +81,14 @@ func (s *Server) sub() string {
 }
 
 func (s *Server) issuer() string { return strings.TrimRight(s.Issuer, "/") }
+
+// profileName is the display name to put in the profile scope for a subject.
+func (s *Server) profileName(sub string) string {
+	if s.NameFor != nil {
+		return s.NameFor(sub)
+	}
+	return s.Name
+}
 
 // Register mounts the OAuth endpoints and the two well-known documents on mux.
 func (s *Server) Register(mux *http.ServeMux) {
@@ -135,8 +171,10 @@ func (s *Server) handleUserinfo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out := map[string]any{"sub": p.Sub}
-	if contains(p.Scopes, ScopeProfile) && s.Name != "" {
-		out["name"] = s.Name
+	if contains(p.Scopes, ScopeProfile) {
+		if name := s.profileName(p.Sub); name != "" {
+			out["name"] = name
+		}
 	}
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, out)
@@ -254,6 +292,10 @@ func (s *Server) handleAuthorize(w http.ResponseWriter, r *http.Request) {
 		s.writeProblem(w, r, req.RedirectURI, req.State, prob)
 		return
 	}
+	if _, ok := s.currentUser(r); !ok {
+		s.requireLogin(w, r)
+		return
+	}
 	checked := map[string]bool{}
 	for _, w := range req.Scopes {
 		checked[w] = true
@@ -272,6 +314,11 @@ func (s *Server) handleAuthorizePost(w http.ResponseWriter, r *http.Request) {
 	req, prob := s.checkAuthorize(r, q)
 	if prob != nil {
 		s.writeProblem(w, r, req.RedirectURI, req.State, prob)
+		return
+	}
+	userID, ok := s.currentUser(r)
+	if !ok {
+		s.requireLogin(w, r)
 		return
 	}
 	switch q.Get("decision") {
@@ -307,6 +354,7 @@ func (s *Server) handleAuthorizePost(w http.ResponseWriter, r *http.Request) {
 	g := store.Grant{
 		ID:        grantID,
 		ClientID:  req.ClientID,
+		UserID:    userID,
 		Scopes:    strings.Join(selected, " "),
 		Label:     truncateRunes(strings.TrimSpace(q.Get("label")), 80),
 		CreatedAt: formatTS(now),
@@ -392,7 +440,11 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request, clientID s
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "the grant was revoked")
 		return
 	}
-	access, err := s.newAccessToken(r.Context(), clientID, ac.GrantID, ac.Scopes)
+	sub := g.UserID
+	if sub == "" {
+		sub = s.sub()
+	}
+	access, err := s.newAccessToken(r.Context(), clientID, ac.GrantID, sub, ac.Scopes)
 	if err != nil {
 		serverError(w)
 		return
@@ -406,7 +458,7 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request, clientID s
 		serverError(w)
 		return
 	}
-	idToken, err := s.idTokenFor(clientID, ac.Scopes, ac.Nonce)
+	idToken, err := s.idTokenFor(clientID, ac.Scopes, ac.Nonce, sub)
 	if err != nil {
 		serverError(w)
 		return
@@ -415,7 +467,7 @@ func (s *Server) exchangeCode(w http.ResponseWriter, r *http.Request, clientID s
 }
 
 // idTokenFor builds an ID token when scope includes openid; otherwise "".
-func (s *Server) idTokenFor(clientID, scope, nonce string) (string, error) {
+func (s *Server) idTokenFor(clientID, scope, nonce, sub string) (string, error) {
 	fields := strings.Fields(scope)
 	if !contains(fields, ScopeOpenID) {
 		return "", nil
@@ -423,14 +475,14 @@ func (s *Server) idTokenFor(clientID, scope, nonce string) (string, error) {
 	now := s.now()
 	c := IDTokenClaims{
 		Iss:   s.issuer(),
-		Sub:   s.sub(),
+		Sub:   sub,
 		Aud:   clientID,
 		Iat:   now.Unix(),
 		Exp:   now.Add(accessLifetime).Unix(),
 		Nonce: nonce,
 	}
-	if contains(fields, ScopeProfile) && s.Name != "" {
-		c.Name = s.Name
+	if contains(fields, ScopeProfile) {
+		c.Name = s.profileName(sub)
 	}
 	return s.Signer.SignIDToken(c)
 }
@@ -462,12 +514,16 @@ func (s *Server) exchangeRefresh(w http.ResponseWriter, r *http.Request, clientI
 		oauthError(w, http.StatusBadRequest, "invalid_grant", "refresh token is invalid, expired or revoked")
 		return
 	}
-	access, err := s.newAccessToken(r.Context(), clientID, t.GrantID, g.Scopes)
+	sub := g.UserID
+	if sub == "" {
+		sub = s.sub()
+	}
+	access, err := s.newAccessToken(r.Context(), clientID, t.GrantID, sub, g.Scopes)
 	if err != nil {
 		serverError(w)
 		return
 	}
-	idToken, err := s.idTokenFor(clientID, g.Scopes, "")
+	idToken, err := s.idTokenFor(clientID, g.Scopes, "", sub)
 	if err != nil {
 		serverError(w)
 		return
@@ -475,7 +531,7 @@ func (s *Server) exchangeRefresh(w http.ResponseWriter, r *http.Request, clientI
 	writeTokenResponse(w, access, newRaw, g.Scopes, idToken)
 }
 
-func (s *Server) newAccessToken(ctx context.Context, clientID, grantID, scope string) (string, error) {
+func (s *Server) newAccessToken(ctx context.Context, clientID, grantID, sub, scope string) (string, error) {
 	now := s.now()
 	jti, err := newID("tok_")
 	if err != nil {
@@ -484,7 +540,7 @@ func (s *Server) newAccessToken(ctx context.Context, clientID, grantID, scope st
 	exp := now.Add(accessLifetime)
 	access, err := s.Signer.Sign(Claims{
 		Iss:      s.issuer(),
-		Sub:      s.sub(),
+		Sub:      sub,
 		Aud:      s.issuer() + "/mcp",
 		ClientID: clientID,
 		Scope:    scope,
