@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Antigravity capture adapter (`internal/capture/antigravity`, source `antigravity`):
+- Antigravity capture adapter (`internal/capture/antigravity`, source `antigravity`; verified on
+  real files: macOS, Antigravity IDE 2.8.0, 28 transcripts → 1,063 episodes):
   reads Google Antigravity's data under `~/.gemini/antigravity`, `antigravity-ide` and
   `antigravity-cli` (override with `SEPHIRA_ANTIGRAVITY_DIR`): workspace from
   `conversation_summaries.db`, turns from
