@@ -158,7 +158,7 @@ func NewScopedServer(st *store.Store, scopes []string, actor string) *mcp.Server
 }
 
 func newMCPServer(s *Server) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.10.0"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.11.0"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
