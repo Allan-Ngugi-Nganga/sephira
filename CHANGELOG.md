@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `sephira export -out bundle.json [-db path]` and `sephira import -in bundle.json [-db path]`:
+  offline backup/restore as `{"version":1,"episodes":[...],"facts":[...],"boundaries":[...]}`
+  (episodes, active facts, non-revoked boundaries; bundle written 0600, parent dirs created).
+  Import validates the version and is idempotent by id via `ImportEpisode`/`ImportFact`/
+  `ImportBoundary`; existing rows are counted and left untouched.
+- Go fuzz targets `FuzzRead` for the file-parsing capture adapters (antigravity, claudecode,
+  cline, codex, gemini, roo), seeded from the synthetic fixtures: arbitrary bytes never panic
+  and every returned episode has a role and text. Clean under `-fuzztime=4s` each.
+
 ## [0.15.0] - 2026-12-21
 
 ### Added

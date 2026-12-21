@@ -31,7 +31,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira forget <episode-id|fact-id> [-db path] | sephira doctor [-json] | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] [-dry-run] | sephira audit [-json] [-verify] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira forget <episode-id|fact-id> [-db path] | sephira export -out bundle.json [-db path] | sephira import -in bundle.json [-db path] | sephira doctor [-json] | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] [-dry-run] | sephira audit [-json] [-verify] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
 }
 
 func main() {
@@ -56,6 +56,10 @@ func main() {
 		err = runSync(ctx, os.Args[2:], os.Stdout)
 	case "forget":
 		err = runForget(ctx, os.Args[2:], os.Stdout)
+	case "export":
+		err = runExport(ctx, os.Args[2:], os.Stdout)
+	case "import":
+		err = runImport(ctx, os.Args[2:], os.Stdout)
 	case "capture":
 		err = runCapture(ctx, os.Args[2:], os.Stdout)
 	case "audit":
