@@ -15,6 +15,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/antigravity"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/claudecode"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/cline"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/codex"
@@ -30,7 +31,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira doctor | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] | sephira audit [-json] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
 }
 
 func main() {
@@ -113,7 +114,7 @@ func validCaptureScope(scope string) bool {
 func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("capture", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all")
+	source := fs.String("source", "all", "source to capture: claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all")
 	scopeDefault := strings.TrimSpace(os.Getenv("SEPHIRA_SCOPE"))
 	scope := fs.String("scope", scopeDefault, "episode scope: identity|work|voice|preferences|projects (default: new episodes get work, existing episodes keep their scope)")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
@@ -122,9 +123,9 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	switch *source {
-	case "claude-code", "codex", "cursor", "gemini", "hermes", "cline", "roo", "windsurf", "opencode", "all":
+	case "claude-code", "codex", "cursor", "gemini", "hermes", "cline", "roo", "windsurf", "opencode", "antigravity", "all":
 	default:
-		return fmt.Errorf("unknown source %q (want claude-code, codex, cursor, gemini, hermes, cline, roo, windsurf, opencode or all)", *source)
+		return fmt.Errorf("unknown source %q (want claude-code, codex, cursor, gemini, hermes, cline, roo, windsurf, opencode, antigravity or all)", *source)
 	}
 	captureScope := strings.TrimSpace(*scope)
 	if captureScope != "" && !validCaptureScope(captureScope) {
@@ -170,6 +171,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 		{"roo", captureRoo},
 		{"windsurf", captureWindsurf},
 		{"opencode", captureOpenCode},
+		{"antigravity", captureAntigravity},
 	}
 	failed := 0
 	for _, src := range sources {
@@ -422,6 +424,35 @@ func captureOpenCode(ctx context.Context, st *store.Store, dir, scope string) (i
 		return 0, err
 	}
 	return importTasks(ctx, st, cp.Import, dbs, scope)
+}
+
+func captureAntigravity(ctx context.Context, st *store.Store, dir, scope string) (int, error) {
+	cp, err := antigravity.OpenCheckpoint(filepath.Join(dir, "antigravity.checkpoint.json"))
+	if err != nil {
+		return 0, err
+	}
+	files, err := antigravity.Discover(time.Time{})
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, file := range files {
+		eps, err := cp.Import(file)
+		if err != nil {
+			return total, err
+		}
+		for _, e := range eps {
+			e.Scope = scope
+			if _, err := st.AddEpisode(ctx, e); err != nil {
+				return total, err
+			}
+			total++
+		}
+	}
+	if err := cp.Save(); err != nil {
+		return total, err
+	}
+	return total, nil
 }
 
 func importTasks(ctx context.Context, st *store.Store, importTask func(string) ([]store.Episode, error), tasks []string, scope string) (int, error) {

@@ -80,6 +80,7 @@ hermes: 0 new episodes
 | Claude Code adapter | verified on real message files from the `claude-code-log` corpus |
 | Gemini CLI | verified on a real chat file from a Gemini CLI fork (model-named message types) |
 | Codex, Cline, Roo Code, Cursor, Windsurf, OpenCode | synthetic fixtures only; real-file verification pending |
+| Antigravity (desktop app 2.x / IDE / agy CLI) | reads `~/.gemini/antigravity*`: `conversation_summaries.db` for the workspace and `brain/<id>/.system_generated/logs/transcript_full.jsonl` for the turns (user prompts, planner responses); synthetic fixture tested, real-file check pending |
 | Scope enforcement | episodes carry a `scope` (`sephira capture -scope`; new episodes default to `work`, existing ones keep their scope unless re-tagged explicitly); the MCP server's granted scopes come from `SEPHIRA_SCOPES` (unset grants all five + `propose`); results are filtered, out-of-scope calls fail with `scope_denied`, and refusals are audited as `*_denied` |
 | Secret redaction | always on: keys, tokens, JWTs, bearer and URL credentials, `password=`-style pairs become `[REDACTED:<kind>]` before hashing, storing and FTS indexing; rows captured before redaction existed are scrubbed once on first open (ids kept, stale embeddings dropped for `sephira index`, fact/proposal claims and quotes included) |
 | Hybrid search | FTS5 BM25 plus embeddings fused with RRF when `SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` point at an OpenAI-compatible endpoint; keyword-only otherwise |
@@ -104,7 +105,7 @@ sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for 
 sephira account list [-db path]
 sephira sync -server https://memory.example [-token-file path] [-db local.db] [-batch 500]
 sephira doctor
-sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
+sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
 sephira audit [-json] [-db path]
 sephira review [-db path] [accept <id> | reject <id>]
@@ -116,7 +117,9 @@ sephira link [-db path] [-since RFC3339]
 Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkpoints in
 `~/.local/share/sephira/`. Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
 `SEPHIRA_CODEX_DIR`, `SEPHIRA_GEMINI_DIR`, `SEPHIRA_CURSOR_DIR`, `SEPHIRA_WINDSURF_DIR`,
-`SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`.
+`SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`,
+`SEPHIRA_ANTIGRAVITY_DIR` (default `~/.gemini/antigravity`; the other surfaces
+`antigravity-ide` and `antigravity-cli` are scanned when present).
 Hybrid search is opt-in: set `SEPHIRA_EMBED_URL` (OpenAI-compatible base URL, e.g.
 `http://localhost:11434/v1`), `SEPHIRA_EMBED_MODEL`, and optionally `SEPHIRA_EMBED_API_KEY`, then run
 `sephira index` once to embed existing episodes. `sephira link` attaches git commits to episodes

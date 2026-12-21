@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Antigravity capture adapter (`internal/capture/antigravity`, source `antigravity`):
+  reads Google Antigravity's data under `~/.gemini/antigravity`, `antigravity-ide` and
+  `antigravity-cli` (override with `SEPHIRA_ANTIGRAVITY_DIR`): workspace from
+  `conversation_summaries.db`, turns from
+  `brain/<conversation id>/.system_generated/logs/transcript_full.jsonl`
+  (USER_INPUT → user, PLANNER_RESPONSE with text → assistant; system, tool and error
+  steps skipped, `<USER_REQUEST>` wrapper stripped). Added to `sephira doctor` and
+  `sephira capture -source all`; checkpoint file `antigravity.checkpoint.json`.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added (hosted mode)
