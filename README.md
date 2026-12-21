@@ -1,5 +1,6 @@
 # sephira
 
+[![CI](https://github.com/Allan-Ngugi-Nganga/sephira/actions/workflows/ci.yml/badge.svg)](https://github.com/Allan-Ngugi-Nganga/sephira/actions/workflows/ci.yml)
 [![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg)](go.mod)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
@@ -12,9 +13,22 @@ Cursor, Codex, Hermes and the rest already write to disk, keeps them in one loca
 store, and hands any MCP client a scoped slice of it, with an audit trail and a way
 to revoke.
 
-Status: **working prototype.** Capture, search, facts, audit and the MCP server run
-end to end. See [What works today](#what-works-today) for what is real and what is
-still fixture-only.
+Status: **v0.12.** Capture, search, facts, consent (OAuth 2.1 + OIDC), negative
+context, hosted accounts and sync run end to end. See
+[What works today](#what-works-today) for what is real and what is still fixture-only.
+
+## Demo
+
+<!-- docs/demo.gif — 60-second screen capture, recorded on macOS. Add the GIF here before launch. -->
+> 60-second demo (recording): a fresh chat answers *"what am I working on?"* from what
+> another agent wrote on this machine — then a scope you turned off returns `scope_denied`.
+
+## Works with
+
+Any MCP client: Claude Code · Claude Desktop · Cursor · Codex CLI · Gemini CLI ·
+Hermes · Cline · Roo Code · Windsurf · OpenCode · Zed.
+Capture sources: Claude Code, Codex CLI, Cursor, Gemini CLI, Hermes, Cline, Roo
+Code, Windsurf, OpenCode, Antigravity.
 
 ## Try it in a minute
 
@@ -56,6 +70,24 @@ $ bin/sephira capture -source hermes -db ./sephira.db
 hermes: 0 new episodes
 ```
 
+## Why not just another memory server
+
+Most memory tools for agents answer "what did we talk about?". Sephira also answers
+*"who is allowed to know it, and can I prove what was read?"*
+
+- *Scopes on every turn* — five read scopes; the granted set travels with the token,
+  and an out-of-scope request returns `scope_denied` and is recorded.
+- *Consent you can read and revoke* — OAuth 2.1 with dynamic client registration,
+  PKCE S256 and a plain-language consent screen where scopes can be deselected;
+  revoking a grant invalidates its access and refresh tokens on the next request.
+- *Receipts* — every tool call writes a hash-chained audit row, refusals included.
+- *Negative context* — boundaries (*"never mention …"*) live apart from facts, are
+  never searchable and travel with every context payload.
+- *Facts with provenance* — revisions, evidence quotes checked at read time, and
+  agent proposals that need your approval.
+- *Local-first* — one static Go binary, one SQLite file, no CGO, no cloud dependency;
+  the hosted provider is the same binary with accounts.
+
 ## What it does
 
 - *Capture* reads the session files agents already write (JSONL, SQLite). Nothing
@@ -80,6 +112,7 @@ hermes: 0 new episodes
 | Claude Code adapter | verified on real message files from the `claude-code-log` corpus |
 | Gemini CLI | verified on a real chat file from a Gemini CLI fork (model-named message types) |
 | Codex, Cline, Roo Code, Cursor, Windsurf, OpenCode | synthetic fixtures only; real-file verification pending |
+| Antigravity (desktop app 2.x / IDE / agy CLI) | verified on real files (macOS, Antigravity IDE 2.8.0: 28 transcripts → 1,063 episodes): reads `~/.gemini/antigravity*`, workspace from `conversation_summaries.db`, turns from `brain/<id>/.system_generated/logs/transcript_full.jsonl` (USER_INPUT → user, PLANNER_RESPONSE → assistant) |
 | Scope enforcement | episodes carry a `scope` (`sephira capture -scope`; new episodes default to `work`, existing ones keep their scope unless re-tagged explicitly); the MCP server's granted scopes come from `SEPHIRA_SCOPES` (unset grants all five + `propose`); results are filtered, out-of-scope calls fail with `scope_denied`, and refusals are audited as `*_denied` |
 | Secret redaction | always on: keys, tokens, JWTs, bearer and URL credentials, `password=`-style pairs become `[REDACTED:<kind>]` before hashing, storing and FTS indexing; rows captured before redaction existed are scrubbed once on first open (ids kept, stale embeddings dropped for `sephira index`, fact/proposal claims and quotes included) |
 | Hybrid search | FTS5 BM25 plus embeddings fused with RRF when `SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` point at an OpenAI-compatible endpoint; keyword-only otherwise |
@@ -104,7 +137,7 @@ sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for 
 sephira account list [-db path]
 sephira sync -server https://memory.example [-token-file path] [-db local.db] [-batch 500]
 sephira doctor
-sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
+sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
 sephira audit [-json] [-db path]
 sephira review [-db path] [accept <id> | reject <id>]
@@ -114,9 +147,11 @@ sephira link [-db path] [-since RFC3339]
 ```
 
 Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkpoints in
-`~/.local/share/sephira/`. Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
+`<db path>.checkpoints/` (one set per database; override with `-checkpoint-dir`). Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
 `SEPHIRA_CODEX_DIR`, `SEPHIRA_GEMINI_DIR`, `SEPHIRA_CURSOR_DIR`, `SEPHIRA_WINDSURF_DIR`,
-`SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`.
+`SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`,
+`SEPHIRA_ANTIGRAVITY_DIR` (default `~/.gemini/antigravity`; the other surfaces
+`antigravity-ide` and `antigravity-cli` are scanned when present).
 Hybrid search is opt-in: set `SEPHIRA_EMBED_URL` (OpenAI-compatible base URL, e.g.
 `http://localhost:11434/v1`), `SEPHIRA_EMBED_MODEL`, and optionally `SEPHIRA_EMBED_API_KEY`, then run
 `sephira index` once to embed existing episodes. `sephira link` attaches git commits to episodes
@@ -167,6 +202,13 @@ error line and the rest still capture.
 - [`docs/capture-matrix.md`](docs/capture-matrix.md) — where each agent stores history
 - [`docs/roadmap.md`](docs/roadmap.md) — v0.1 to v0.3
 - [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to work here
+
+## Contributing
+
+Contributions are welcome; read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. Good
+starting points are labelled `good first issue` — capture adapters, client guides and
+small CLI features. Questions, ideas and "it broke" reports: open an issue or a
+Discussion.
 
 ## Licence
 

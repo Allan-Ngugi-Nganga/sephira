@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-21
+
+### Fixed
+
+- `sephira capture` kept checkpoints in one global directory (`~/.local/share/sephira/`)
+  shared by every database, so capturing the same sources into a second database reported
+  `0 new episodes`. Default checkpoints now live in `<db path>.checkpoints/`, one set per
+  database (`-checkpoint-dir` still overrides). Existing databases re-import once; episode
+  ids are deterministic so nothing duplicates.
+
+## [0.12.0] - 2026-12-21
+
+### Added
+
+- Antigravity capture adapter (`internal/capture/antigravity`, source `antigravity`; verified on
+  real files: macOS, Antigravity IDE 2.8.0, 28 transcripts → 1,063 episodes):
+  reads Google Antigravity's data under `~/.gemini/antigravity`, `antigravity-ide` and
+  `antigravity-cli` (override with `SEPHIRA_ANTIGRAVITY_DIR`): workspace from
+  `conversation_summaries.db`, turns from
+  `brain/<conversation id>/.system_generated/logs/transcript_full.jsonl`
+  (USER_INPUT → user, PLANNER_RESPONSE with text → assistant; system, tool and error
+  steps skipped, `<USER_REQUEST>` wrapper stripped). Added to `sephira doctor` and
+  `sephira capture -source all`; checkpoint file `antigravity.checkpoint.json`.
+
 ## [0.11.0] - 2026-12-21
 
 ### Added (hosted mode)

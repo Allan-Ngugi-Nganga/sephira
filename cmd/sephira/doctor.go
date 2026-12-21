@@ -7,6 +7,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/antigravity"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/claudecode"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/cline"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/capture/codex"
@@ -34,6 +35,7 @@ var doctorSources = []doctorSource{
 	{"roo", roo.Detect, roo.Discover},
 	{"windsurf", windsurf.Detect, windsurf.Discover},
 	{"opencode", opencode.Detect, opencode.Discover},
+	{"antigravity", antigravity.Detect, antigravity.Discover},
 }
 
 type doctorRow struct {
