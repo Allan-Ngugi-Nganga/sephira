@@ -28,10 +28,9 @@ from them; `sephira audit` shows the read on the record. Prefer video?
 
 ## Works with
 
-Any MCP client: Claude Code · Claude Desktop · Cursor · Codex CLI · Gemini CLI ·
-Hermes · Cline · Roo Code · Windsurf · OpenCode · Zed.
-Capture sources: Claude Code, Codex CLI, Cursor, Gemini CLI, Hermes, Cline, Roo
-Code, Windsurf, OpenCode, Antigravity.
+Any MCP client works: Claude Code, Claude Desktop, Cursor, Codex CLI, Gemini CLI,
+Hermes, Cline, Roo Code, Windsurf, OpenCode, Zed. History is captured from all of
+them except Claude Desktop and Zed, plus Google Antigravity.
 
 ## Try it in a minute
 
