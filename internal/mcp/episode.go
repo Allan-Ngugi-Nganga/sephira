@@ -89,7 +89,7 @@ func (s *Server) auditEpisodeRead(ctx context.Context, id string, resultIDs []st
 		resultIDs = []string{}
 	}
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
-		Actor:       "stdio",
+		Actor:       s.who(),
 		Action:      "read",
 		ResultIDs:   resultIDs,
 		ResultCount: len(resultIDs),
@@ -101,7 +101,7 @@ func (s *Server) auditEpisodeRead(ctx context.Context, id string, resultIDs []st
 
 func (s *Server) auditEpisodeDenied(ctx context.Context) error {
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
-		Actor:       "stdio",
+		Actor:       s.who(),
 		Action:      "read_denied",
 		ResultIDs:   []string{},
 		ResultCount: 0,

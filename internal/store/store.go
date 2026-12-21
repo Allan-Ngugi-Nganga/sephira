@@ -286,6 +286,60 @@ var migrations = [][]string{
 		`ALTER TABLE episodes ADD COLUMN scope TEXT NOT NULL DEFAULT 'work'`,
 		`CREATE INDEX IF NOT EXISTS episodes_scope_idx ON episodes(scope)`,
 	},
+	{ // v8: OAuth clients, grants, authorization codes and tokens
+		`CREATE TABLE IF NOT EXISTS oauth_clients(
+			client_id TEXT PRIMARY KEY,
+			name TEXT NOT NULL DEFAULT '',
+			redirect_uris TEXT NOT NULL DEFAULT '[]',
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS oauth_grants(
+			id TEXT PRIMARY KEY,
+			client_id TEXT NOT NULL,
+			scopes TEXT NOT NULL,
+			label TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			revoked_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS oauth_grants_client_idx ON oauth_grants(client_id)`,
+		`CREATE TABLE IF NOT EXISTS oauth_codes(
+			code_hash TEXT PRIMARY KEY,
+			client_id TEXT NOT NULL,
+			grant_id TEXT NOT NULL,
+			scopes TEXT NOT NULL,
+			redirect_uri TEXT NOT NULL,
+			code_challenge TEXT NOT NULL,
+			expires_at TEXT NOT NULL,
+			used_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS oauth_refresh_tokens(
+			token_hash TEXT PRIMARY KEY,
+			grant_id TEXT NOT NULL,
+			client_id TEXT NOT NULL,
+			expires_at TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			revoked_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS oauth_access_tokens(
+			jti TEXT PRIMARY KEY,
+			grant_id TEXT NOT NULL,
+			client_id TEXT NOT NULL,
+			expires_at TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			revoked_at TEXT NOT NULL DEFAULT ''
+		)`,
+	},
+	{ // v9: OIDC nonce on authorization codes + negative context boundaries
+		`ALTER TABLE oauth_codes ADD COLUMN nonce TEXT NOT NULL DEFAULT ''`,
+		`CREATE TABLE IF NOT EXISTS boundaries(
+			id TEXT PRIMARY KEY,
+			rule TEXT NOT NULL,
+			scope TEXT NOT NULL DEFAULT '',
+			created_at TEXT NOT NULL,
+			revoked_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS boundaries_scope_idx ON boundaries(scope, revoked_at)`,
+	},
 }
 
 func formatTS(t time.Time) string {

@@ -52,10 +52,21 @@ type SearchOutput struct {
 	Retrieval string  `json:"retrieval"`
 }
 
-// Server holds the tool handlers.
+// Server holds the tool handlers. scopes and actor override the stdio
+// defaults (SEPHIRA_SCOPES and "stdio") for an authenticated HTTP principal.
 type Server struct {
 	store    *store.Store
 	embedder embed.Embedder
+	scopes   map[string]bool
+	actor    string
+}
+
+// who is the audit actor: the authenticated client on HTTP, "stdio" otherwise.
+func (s *Server) who() string {
+	if s.actor != "" {
+		return s.actor
+	}
+	return "stdio"
 }
 
 // readScopes is the canonical order of the five read scopes.
@@ -66,6 +77,9 @@ var readScopes = []string{"identity", "work", "voice", "preferences", "projects"
 // "propose" is the write grant. Unset grants every read scope and propose.
 // Names outside the five scopes and propose are ignored.
 func (s *Server) granted() map[string]bool {
+	if s.scopes != nil {
+		return s.scopes
+	}
 	g := map[string]bool{}
 	raw := strings.TrimSpace(os.Getenv("SEPHIRA_SCOPES"))
 	if raw == "" {
@@ -87,7 +101,7 @@ func (s *Server) granted() map[string]bool {
 // and query hash are kept, never contents, and no result ids.
 func (s *Server) auditDenied(ctx context.Context, action, scope, queryHash string) error {
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
-		Actor:       "stdio",
+		Actor:       s.who(),
 		Action:      action,
 		Scope:       scope,
 		QueryHash:   queryHash,
@@ -126,8 +140,25 @@ func (s *Server) effectiveScopes(requested []string) ([]string, error) {
 // NewServer builds an MCP server with the Sephira tools registered. Hybrid
 // retrieval is enabled when SEPHIRA_EMBED_URL and SEPHIRA_EMBED_MODEL are set.
 func NewServer(st *store.Store) *mcp.Server {
-	s := &Server{store: st, embedder: embed.FromEnv()}
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.8.0"}, nil)
+	return newMCPServer(&Server{store: st, embedder: embed.FromEnv()})
+}
+
+// NewScopedServer builds an MCP server for one authenticated principal: the
+// granted scopes are exactly scopes (identity, work, voice, preferences,
+// projects, propose) and audit rows carry actor.
+func NewScopedServer(st *store.Store, scopes []string, actor string) *mcp.Server {
+	g := map[string]bool{}
+	for _, sc := range scopes {
+		sc = strings.TrimSpace(sc)
+		if sc == "propose" || validScope(sc) {
+			g[sc] = true
+		}
+	}
+	return newMCPServer(&Server{store: st, embedder: embed.FromEnv(), scopes: g, actor: actor})
+}
+
+func newMCPServer(s *Server) *mcp.Server {
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.10.0"}, nil)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
@@ -229,7 +260,7 @@ func (s *Server) HandleSearch(ctx context.Context, in SearchInput) (SearchOutput
 		resultIDs = append(resultIDs, m.EpisodeID)
 	}
 	if err := s.store.AppendAudit(ctx, store.AuditEntry{
-		Actor:       "stdio",
+		Actor:       s.who(),
 		Action:      "search",
 		Scope:       strings.Join(scopes, " "),
 		QueryHash:   queryHash,
