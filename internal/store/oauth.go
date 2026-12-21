@@ -21,6 +21,7 @@ type OAuthClient struct {
 type Grant struct {
 	ID        string `json:"id"`
 	ClientID  string `json:"client_id"`
+	UserID    string `json:"user_id,omitempty"`
 	Scopes    string `json:"scopes"`
 	Label     string `json:"label,omitempty"`
 	CreatedAt string `json:"created_at"`
@@ -95,9 +96,12 @@ func (s *Store) CreateGrant(ctx context.Context, g Grant) error {
 	if g.CreatedAt == "" {
 		g.CreatedAt = formatTS(time.Now())
 	}
+	if g.UserID == "" {
+		g.UserID = "usr_local"
+	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO oauth_grants(id, client_id, scopes, label, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?)`,
-		g.ID, g.ClientID, g.Scopes, g.Label, g.CreatedAt, g.RevokedAt)
+		`INSERT INTO oauth_grants(id, client_id, user_id, scopes, label, created_at, revoked_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		g.ID, g.ClientID, g.UserID, g.Scopes, g.Label, g.CreatedAt, g.RevokedAt)
 	if err != nil {
 		return fmt.Errorf("insert grant: %w", err)
 	}
@@ -108,8 +112,8 @@ func (s *Store) CreateGrant(ctx context.Context, g Grant) error {
 func (s *Store) GetGrant(ctx context.Context, id string) (Grant, error) {
 	var g Grant
 	err := s.db.QueryRowContext(ctx,
-		`SELECT id, client_id, scopes, label, created_at, revoked_at FROM oauth_grants WHERE id = ?`, id).
-		Scan(&g.ID, &g.ClientID, &g.Scopes, &g.Label, &g.CreatedAt, &g.RevokedAt)
+		`SELECT id, client_id, user_id, scopes, label, created_at, revoked_at FROM oauth_grants WHERE id = ?`, id).
+		Scan(&g.ID, &g.ClientID, &g.UserID, &g.Scopes, &g.Label, &g.CreatedAt, &g.RevokedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Grant{}, ErrNotFound
 	}
@@ -122,7 +126,7 @@ func (s *Store) GetGrant(ctx context.Context, id string) (Grant, error) {
 // ListGrants returns all grants, newest first.
 func (s *Store) ListGrants(ctx context.Context) ([]Grant, error) {
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT id, client_id, scopes, label, created_at, revoked_at FROM oauth_grants ORDER BY created_at DESC, id DESC`)
+		`SELECT id, client_id, user_id, scopes, label, created_at, revoked_at FROM oauth_grants ORDER BY created_at DESC, id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list grants: %w", err)
 	}
@@ -130,7 +134,7 @@ func (s *Store) ListGrants(ctx context.Context) ([]Grant, error) {
 	out := []Grant{}
 	for rows.Next() {
 		var g Grant
-		if err := rows.Scan(&g.ID, &g.ClientID, &g.Scopes, &g.Label, &g.CreatedAt, &g.RevokedAt); err != nil {
+		if err := rows.Scan(&g.ID, &g.ClientID, &g.UserID, &g.Scopes, &g.Label, &g.CreatedAt, &g.RevokedAt); err != nil {
 			return nil, fmt.Errorf("scan grant: %w", err)
 		}
 		out = append(out, g)
