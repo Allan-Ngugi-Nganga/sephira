@@ -44,15 +44,37 @@ demonstrable in under a minute.
 - [x] Session-gated consent; grants belong to the account; tokens carry the account id as `sub`
 - [x] One SQLite store per account under `<data-dir>/users/<id>/sephira.db`
 - [x] `sephira sync` / `POST /v1/import` with the `sync` scope, idempotent by id
-- [ ] Deploy behind Caddy/TLS on a real domain, backups with the key off-box, smoke test with a real OIDC client (issue #57, slice 5)
+- [x] Deploy behind Caddy/TLS on a real domain with backups whose key stays off-box
+  (`https://sephira.ngugi.work`, daily encrypted backup of the control DB, per-account
+  stores and signing key; image `sephira:0.11.0`)
+- [ ] Public provider smoke test with a standard OIDC client and a "Continue with your context" demo
+
+### v0.12 — real Antigravity data and the demo
+
+- [x] Google Antigravity capture adapter (tenth source: `conversation_summaries.db` +
+  `brain/<id>/.system_generated/logs/transcript_full.jsonl`), verified on real files
+  (macOS, IDE 2.8.0: 28 transcripts → 1,063 episodes; rerun adds 0)
+- [x] Capture checkpoints are per database (`<db path>.checkpoints/`), so a second
+  database imports instead of inheriting another's "already imported" marks
+- [x] 32-second demo clip in the README (`docs/demo.gif` + `docs/demo.mp4`):
+  capture → Claude Desktop calls `search_memory` → `sephira audit` shows the read
+- [x] Launch-ready repo: README (why, works with, demo), CI badge, issue templates,
+  Discussions, topics, eight `good first issue` items, history rewritten to
+  milestone commits
 
 ## Next
 
-- Public provider smoke test with a standard OIDC client and a "Continue with your context" demo
-- Audit page (CLI is done)
+- Verify the remaining fixture-only adapters on real files (Cursor, Codex CLI, Gemini
+  CLI, Cline, Roo Code, Windsurf, OpenCode) — issue #28
+- Redeploy the hosted provider on the current release (it runs v0.11.0) and run the
+  "Continue with your context" OIDC smoke test with a standard client
+- Audit page for the hosted provider (CLI is done)
 - Bundled local embedding model
 - Hosted mode at scale: Postgres + RLS behind the same interface
 - Deletion/tombstone propagation on sync
+- Good first issues (#66–#73): client setup guide, `doctor -json`, export/import
+  bundle, `audit -verify`, `capture -dry-run`, `search -scope`,
+  adapter fuzz tests, architecture page
 
 ## Later, only if users ask
 
