@@ -7,36 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.10.0] - 2026-12-21
-
-### Added
-
-- OAuth 2.1 authorization server (`sephira serve`): dynamic client registration (RFC 7591),
-  authorization code with PKCE S256 and a plain-language consent screen where scopes can be
-  deselected, EdDSA (Ed25519) access tokens valid for 15 minutes, opaque 30-day refresh tokens
-  rotated on use, revocation endpoint, and `/.well-known/oauth-protected-resource` /
-  `/.well-known/oauth-authorization-server` metadata.
-- Store migration v8: `oauth_clients`, `oauth_grants`, `oauth_codes`, `oauth_refresh_tokens`,
-  `oauth_access_tokens` (codes and refresh tokens stored as SHA-256 hashes only).
-- Streamable HTTP transport: `sephira serve` exposes stateless `POST /mcp` (JSON-RPC with the
-  same four tools), with per-request scopes taken from the bearer token's grant and the audit
-  actor set to `http:<client_id>`; missing, expired or revoked tokens get `401` with a
-  `WWW-Authenticate` challenge pointing at the protected-resource metadata; `GET /healthz`.
-- `sephira grants list` and `sephira grants revoke <id>`.
-- `GET /bundle?scope=<scope>&max_tokens=<n>`: compact context card (active facts and recent
-  episodes of one granted scope), trimmed to the token budget, `Cache-Control: private, max-age=60`.
-- OpenID Connect layer on the same server: `GET /.well-known/openid-configuration`,
-  `GET /jwks.json` (one Ed25519 key, `kid` = RFC 7638 thumbprint in every JWT header),
-  `openid` and `profile` scopes, `id_token` (`iss sub aud iat exp nonce name?`) returned
-  by `POST /oauth/token` when `openid` is granted, and `GET|POST /userinfo` (403
-  `insufficient_scope` without `openid`). `sephira serve -name "<display name>"` sets the
-  profile name.
-- Negative context: `boundaries` table (migration v9, together with `oauth_codes.nonce`),
-  `sephira boundary add "<rule>" [-scope s]`, `list`, `remove <id>`; rules are never
-  FTS-indexed and never returned as facts or search hits; `get_context` and `/bundle`
-  always return the active rules for the scope in `boundaries`, outside the token budget.
-- ADR-6 (OpenID Connect on the OAuth server) and ADR-7 (boundaries, not facts) in
-  `docs/design.md`; protocol §3, §4.2, §4.6, §5.1 and §7 updated.
+## [0.11.0] - 2026-12-21
 
 ### Added (hosted mode)
 
@@ -68,8 +39,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The MCP server can be built for one authenticated principal (`mcp.NewScopedServer`) instead of
-  reading `SEPHIRA_SCOPES`; stdio behaviour is unchanged.
 - OAuth grants carry `user_id` (default `usr_local`) for the hosted multi-account path.
 
 ### Added (hosted accounts, groundwork)
@@ -81,6 +50,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   no password KDF and hand-rolled hashing is not acceptable for account passwords.
 - `sephira account add <email> [-name "Display Name"]` (password read from stdin) and
   `sephira account list` for bootstrapping accounts.
+
+## [0.10.0] - 2026-12-21
+
+### Added
+
+- OAuth 2.1 authorization server (`sephira serve`): dynamic client registration (RFC 7591),
+  authorization code with PKCE S256 and a plain-language consent screen where scopes can be
+  deselected, EdDSA (Ed25519) access tokens valid for 15 minutes, opaque 30-day refresh tokens
+  rotated on use, revocation endpoint, and `/.well-known/oauth-protected-resource` /
+  `/.well-known/oauth-authorization-server` metadata.
+- Store migration v8: `oauth_clients`, `oauth_grants`, `oauth_codes`, `oauth_refresh_tokens`,
+  `oauth_access_tokens` (codes and refresh tokens stored as SHA-256 hashes only).
+- Streamable HTTP transport: `sephira serve` exposes stateless `POST /mcp` (JSON-RPC with the
+  same four tools), with per-request scopes taken from the bearer token's grant and the audit
+  actor set to `http:<client_id>`; missing, expired or revoked tokens get `401` with a
+  `WWW-Authenticate` challenge pointing at the protected-resource metadata; `GET /healthz`.
+- `sephira grants list` and `sephira grants revoke <id>`.
+- `GET /bundle?scope=<scope>&max_tokens=<n>`: compact context card (active facts and recent
+  episodes of one granted scope), trimmed to the token budget, `Cache-Control: private, max-age=60`.
+- OpenID Connect layer on the same server: `GET /.well-known/openid-configuration`,
+  `GET /jwks.json` (one Ed25519 key, `kid` = RFC 7638 thumbprint in every JWT header),
+  `openid` and `profile` scopes, `id_token` (`iss sub aud iat exp nonce name?`) returned
+  by `POST /oauth/token` when `openid` is granted, and `GET|POST /userinfo` (403
+  `insufficient_scope` without `openid`). `sephira serve -name "<display name>"` sets the
+  profile name.
+- Negative context: `boundaries` table (migration v9, together with `oauth_codes.nonce`),
+  `sephira boundary add "<rule>" [-scope s]`, `list`, `remove <id>`; rules are never
+  FTS-indexed and never returned as facts or search hits; `get_context` and `/bundle`
+  always return the active rules for the scope in `boundaries`, outside the token budget.
+- ADR-6 (OpenID Connect on the OAuth server) and ADR-7 (boundaries, not facts) in
+  `docs/design.md`; protocol §3, §4.2, §4.6, §5.1 and §7 updated.
+
+### Changed
+
+- The MCP server can be built for one authenticated principal (`mcp.NewScopedServer`) instead of
+  reading `SEPHIRA_SCOPES`; stdio behaviour is unchanged.
 
 ## [0.8.0] - 2026-12-20
 
