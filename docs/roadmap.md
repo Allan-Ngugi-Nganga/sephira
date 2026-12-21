@@ -47,7 +47,11 @@ demonstrable in under a minute.
 - [x] Deploy behind Caddy/TLS on a real domain with backups whose key stays off-box
   (`https://sephira.ngugi.work`, daily encrypted backup of the control DB, per-account
   stores and signing key; image `sephira:0.11.0`)
-- [ ] Public provider smoke test with a standard OIDC client and a "Continue with your context" demo
+- [x] Public provider smoke test over OIDC against `https://sephira.ngugi.work`
+  (`scripts/oidc-smoke.py`: discovery, JWKS, DCR, signup/session, PKCE consent, token
+  with the `id_token` verified against the JWKS, userinfo, `/bundle`, `/mcp`, refresh
+  rotation — 19/19)
+- [ ] "Continue with your context" demo with an off-the-shelf OIDC client
 
 ### v0.12 — real Antigravity data and the demo
 
@@ -58,6 +62,8 @@ demonstrable in under a minute.
   database imports instead of inheriting another's "already imported" marks
 - [x] 32-second demo clip in the README (`docs/demo.gif` + `docs/demo.mp4`):
   capture → Claude Desktop calls `search_memory` → `sephira audit` shows the read
+- [x] Hosted audit page (`GET /audit`, session-gated, last 200 rows of the account's own
+  chain) linked from the home page; hosted provider redeployed on the current release
 - [x] Launch-ready repo: README (why, works with, demo), CI badge, issue templates,
   Discussions, topics, eight `good first issue` items, history rewritten to
   milestone commits
@@ -66,9 +72,8 @@ demonstrable in under a minute.
 
 - Verify the remaining fixture-only adapters on real files (Cursor, Codex CLI, Gemini
   CLI, Cline, Roo Code, Windsurf, OpenCode) — issue #28
-- Redeploy the hosted provider on the current release (it runs v0.11.0) and run the
-  "Continue with your context" OIDC smoke test with a standard client
-- Audit page for the hosted provider (CLI is done)
+- "Continue with your context" demo with an off-the-shelf OIDC client (the scripted
+  OIDC flow already passes against the hosted provider)
 - Bundled local embedding model
 - Hosted mode at scale: Postgres + RLS behind the same interface
 - Deletion/tombstone propagation on sync

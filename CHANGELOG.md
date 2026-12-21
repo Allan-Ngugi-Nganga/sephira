@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Hosted audit page: `GET /audit` (session-gated, linked from the home page) shows the
+  signed-in account's last 200 audit rows — seq, time, actor, action, scope, hit count and
+  hash prefix — read from its own store, newest first; `/audit` without a session redirects
+  to `/login?next=/audit`; the page is `no-store` with the same CSP as the other account pages.
+- `scripts/oidc-smoke.py`: end-to-end OIDC smoke test for a hosted provider (discovery,
+  JWKS, dynamic client registration, signup/session, PKCE consent, token exchange with the
+  `id_token` verified against the JWKS, userinfo, `/bundle`, MCP `tools/call`, refresh
+  rotation and reuse rejection); exits non-zero on any failure.
+
 ## [0.12.1] - 2026-12-21
 
 ### Fixed

@@ -470,3 +470,56 @@ func (e *hostedEnv) get(path, access string) (int, http.Header, []byte) {
 	b, _ := io.ReadAll(resp.Body)
 	return resp.StatusCode, resp.Header, b
 }
+
+func TestHostedAuditPage(t *testing.T) {
+	e := newHostedEnv(t)
+	browser := testClient()
+	acctID := e.signup(browser, "audit@example.com", "Audit", "hunter2hunter2")
+	st, err := e.resolve(context.Background(), acctID)
+	if err != nil {
+		t.Fatalf("resolve: %v", err)
+	}
+	if err := st.AppendAudit(context.Background(), store.AuditEntry{
+		TS: "2026-12-21T10:00:00Z", Actor: "http:cli_test", Action: "search", Scope: "work,projects", ResultCount: 3,
+	}); err != nil {
+		t.Fatalf("append audit: %v", err)
+	}
+
+	// No session: redirect to login with the page as next.
+	anon := testClient()
+	resp, _ := e.do(anon, "GET", "/audit", nil)
+	if resp.StatusCode != http.StatusFound || resp.Header.Get("Location") != "/login?next=/audit" {
+		t.Fatalf("anonymous audit: %d %s", resp.StatusCode, resp.Header.Get("Location"))
+	}
+
+	// Signed in: own rows rendered.
+	resp, body := e.do(browser, "GET", "/audit", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("audit page: %d %s", resp.StatusCode, body)
+	}
+	for _, want := range []string{"http:cli_test", "search", "work,projects", "audit@example.com", "Hash"} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("audit page missing %q", want)
+		}
+	}
+	if resp.Header.Get("Cache-Control") != "no-store" {
+		t.Fatalf("audit page Cache-Control = %q", resp.Header.Get("Cache-Control"))
+	}
+
+	// Home page links to it.
+	_, home := e.do(browser, "GET", "/", nil)
+	if !strings.Contains(home, `href="/audit"`) {
+		t.Fatalf("home page does not link to /audit")
+	}
+
+	// Another account never sees these rows.
+	other := testClient()
+	e.signup(other, "other@example.com", "Other", "hunter2hunter2")
+	resp, body = e.do(other, "GET", "/audit", nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("other audit page: %d", resp.StatusCode)
+	}
+	if strings.Contains(body, "http:cli_test") || !strings.Contains(body, "No rows yet") {
+		t.Fatalf("other account's audit page leaked rows or missed the empty state")
+	}
+}
