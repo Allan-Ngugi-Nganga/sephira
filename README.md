@@ -147,7 +147,7 @@ sephira link [-db path] [-since RFC3339]
 ```
 
 Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkpoints in
-`~/.local/share/sephira/`. Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
+`<db path>.checkpoints/` (one set per database; override with `-checkpoint-dir`). Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
 `SEPHIRA_CODEX_DIR`, `SEPHIRA_GEMINI_DIR`, `SEPHIRA_CURSOR_DIR`, `SEPHIRA_WINDSURF_DIR`,
 `SEPHIRA_HERMES_DB`, `SEPHIRA_OPENCODE_DB`, `SEPHIRA_CLINE_DIR`, `SEPHIRA_ROO_DIR`,
 `SEPHIRA_ANTIGRAVITY_DIR` (default `~/.gemini/antigravity`; the other surfaces

@@ -94,14 +94,6 @@ func runMCP(ctx context.Context) error {
 	return nil
 }
 
-func defaultCheckpointDir() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("home dir: %w", err)
-	}
-	return filepath.Join(home, ".local", "share", "sephira"), nil
-}
-
 func validCaptureScope(scope string) bool {
 	switch scope {
 	case "identity", "work", "voice", "preferences", "projects":
@@ -118,7 +110,7 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 	scopeDefault := strings.TrimSpace(os.Getenv("SEPHIRA_SCOPE"))
 	scope := fs.String("scope", scopeDefault, "episode scope: identity|work|voice|preferences|projects (default: new episodes get work, existing episodes keep their scope)")
 	dbPath := fs.String("db", "", "database path (default store.DefaultPath)")
-	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default ~/.local/share/sephira)")
+	cpDir := fs.String("checkpoint-dir", "", "checkpoint directory (default <db path>.checkpoints)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -139,13 +131,11 @@ func runCapture(ctx context.Context, args []string, out io.Writer) error {
 			return fmt.Errorf("db path: %w", err)
 		}
 	}
+	// Checkpoints belong to one database: a second database captured from the
+	// same source must not inherit another database's "already imported" marks.
 	dir := *cpDir
 	if dir == "" {
-		var err error
-		dir, err = defaultCheckpointDir()
-		if err != nil {
-			return err
-		}
+		dir = path + ".checkpoints"
 	}
 	st, err := store.Open(ctx, path)
 	if err != nil {

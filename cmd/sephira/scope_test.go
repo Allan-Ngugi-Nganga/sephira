@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -110,5 +111,54 @@ func TestCaptureInvalidScopeFailsBeforeCapturing(t *testing.T) {
 		if _, err := os.Stat(dbPath); !os.IsNotExist(err) {
 			t.Fatalf("db created before scope validation for %v: %v", args, err)
 		}
+	}
+}
+
+func captureCount(t *testing.T, out string) int {
+	t.Helper()
+	for _, line := range strings.Split(out, "\n") {
+		if strings.HasPrefix(line, "claude-code: ") {
+			var n int
+			if _, err := fmt.Sscanf(line, "claude-code: %d new episodes", &n); err == nil {
+				return n
+			}
+		}
+	}
+	t.Fatalf("no claude-code count in %q", out)
+	return 0
+}
+
+func TestCaptureCheckpointsArePerDatabase(t *testing.T) {
+	claudeDir, _ := setupFixtures(t)
+	t.Setenv("SEPHIRA_CLAUDE_DIR", claudeDir)
+	t.Setenv("SEPHIRA_SCOPE", "")
+	ctx := context.Background()
+	dbA := filepath.Join(t.TempDir(), "a.db")
+	dbB := filepath.Join(t.TempDir(), "b.db")
+
+	var out bytes.Buffer
+	if err := runCapture(ctx, []string{"-source", "claude-code", "-db", dbA}, &out); err != nil {
+		t.Fatalf("capture A: %v", err)
+	}
+	nA := captureCount(t, out.String())
+	if nA == 0 {
+		t.Fatalf("fixture produced no episodes: %q", out.String())
+	}
+	out.Reset()
+	if err := runCapture(ctx, []string{"-source", "claude-code", "-db", dbB}, &out); err != nil {
+		t.Fatalf("capture B: %v", err)
+	}
+	if nB := captureCount(t, out.String()); nB != nA {
+		t.Fatalf("second database imported %d episodes, want %d (checkpoint leaked between databases)", nB, nA)
+	}
+	if _, err := os.Stat(dbA + ".checkpoints"); err != nil {
+		t.Fatalf("checkpoint dir next to db: %v", err)
+	}
+	out.Reset()
+	if err := runCapture(ctx, []string{"-source", "claude-code", "-db", dbA}, &out); err != nil {
+		t.Fatalf("capture A again: %v", err)
+	}
+	if n := captureCount(t, out.String()); n != 0 {
+		t.Fatalf("rerun into same db imported %d episodes, want 0", n)
 	}
 }
