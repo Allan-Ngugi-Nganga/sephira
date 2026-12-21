@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-21
+
+### Fixed
+
+- `sephira capture` kept checkpoints in one global directory (`~/.local/share/sephira/`)
+  shared by every database, so capturing the same sources into a second database reported
+  `0 new episodes`. Default checkpoints now live in `<db path>.checkpoints/`, one set per
+  database (`-checkpoint-dir` still overrides). Existing databases re-import once; episode
+  ids are deterministic so nothing duplicates.
+
 ## [0.12.0] - 2026-12-21
 
 ### Added
