@@ -63,7 +63,8 @@ demonstrable in under a minute.
 - [x] 32-second demo clip in the README (`docs/demo.gif` + `docs/demo.mp4`):
   capture → Claude Desktop calls `search_memory` → `sephira audit` shows the read
 - [x] Hosted audit page (`GET /audit`, session-gated, last 200 rows of the account's own
-  chain) linked from the home page; hosted provider redeployed on the current release
+  chain) linked from the home page (v0.13.0); hosted provider redeployed, now running
+  v0.13.0 at `https://sephira.ngugi.work`
 - [x] Launch-ready repo: README (why, works with, demo), CI badge, issue templates,
   Discussions, topics, eight `good first issue` items, history rewritten to
   milestone commits
@@ -74,9 +75,9 @@ demonstrable in under a minute.
   CLI, Cline, Roo Code, Windsurf, OpenCode) — issue #28
 - "Continue with your context" demo with an off-the-shelf OIDC client (the scripted
   OIDC flow already passes against the hosted provider)
-- Bundled local embedding model
-- Hosted mode at scale: Postgres + RLS behind the same interface
-- Deletion/tombstone propagation on sync
+- Bundled local embedding model — issue #82
+- Deletion (`sephira forget`) and tombstone propagation on sync — issue #83
+- Hosted mode at scale: Postgres + RLS behind the same interface — issue #84
 - Good first issues (#66–#73): client setup guide, `doctor -json`, export/import
   bundle, `audit -verify`, `capture -dry-run`, `search -scope`,
   adapter fuzz tests, architecture page
