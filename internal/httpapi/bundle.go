@@ -84,19 +84,19 @@ func (s *Server) handleBundle(w http.ResponseWriter, r *http.Request) {
 	if s.Now != nil {
 		now = s.Now().UTC()
 	}
-	facts, err := s.Store.ListFacts(r.Context(), scope, 200)
+	facts, err := s.dataStore(r.Context()).ListFacts(r.Context(), scope, 200)
 	if err != nil {
 		writeHTTPError(w, http.StatusInternalServerError, "internal", "could not read facts")
 		return
 	}
-	eps, err := s.Store.RecentEpisodes(r.Context(), scope, 30)
+	eps, err := s.dataStore(r.Context()).RecentEpisodes(r.Context(), scope, 30)
 	if err != nil {
 		writeHTTPError(w, http.StatusInternalServerError, "internal", "could not read episodes")
 		return
 	}
 	resp := bundleResponse{AsOf: now.Format(time.RFC3339), Scope: scope, Facts: []bundleFact{}, Episodes: []bundleEpisode{}, Boundaries: []string{}}
 	// Negative context: always delivered in full, outside the token budget.
-	bounds, err := s.Store.ActiveBoundariesFor(r.Context(), scope)
+	bounds, err := s.dataStore(r.Context()).ActiveBoundariesFor(r.Context(), scope)
 	if err != nil {
 		writeHTTPError(w, http.StatusInternalServerError, "internal", "could not read boundaries")
 		return

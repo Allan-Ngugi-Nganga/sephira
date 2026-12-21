@@ -340,6 +340,24 @@ var migrations = [][]string{
 		)`,
 		`CREATE INDEX IF NOT EXISTS boundaries_scope_idx ON boundaries(scope, revoked_at)`,
 	},
+	{ // v10: hosted accounts, sessions and per-user grants
+		`CREATE TABLE IF NOT EXISTS accounts(
+			id TEXT PRIMARY KEY,
+			email TEXT NOT NULL UNIQUE,
+			name TEXT NOT NULL DEFAULT '',
+			password_hash TEXT NOT NULL,
+			created_at TEXT NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS sessions(
+			token_hash TEXT PRIMARY KEY,
+			account_id TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			expires_at TEXT NOT NULL,
+			revoked_at TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE INDEX IF NOT EXISTS sessions_account_idx ON sessions(account_id)`,
+		`ALTER TABLE oauth_grants ADD COLUMN user_id TEXT NOT NULL DEFAULT 'usr_local'`,
+	},
 }
 
 func formatTS(t time.Time) string {

@@ -6,6 +6,7 @@ import "strings"
 const (
 	ScopeOpenID          = "openid"
 	ScopeProfile         = "profile"
+	ScopeSync            = "sync"
 	ScopeReadIdentity    = "read:identity"
 	ScopeReadWork        = "read:work"
 	ScopeReadVoice       = "read:voice"
@@ -30,6 +31,7 @@ var AllScopes = []ScopeInfo{
 	{ScopeReadVoice, "Voice and writing", "Writing samples, tone, idioms, things never said."},
 	{ScopeReadPreferences, "Preferences", "Timezone, tools, formatting, standing rules."},
 	{ScopeReadProjects, "Projects", "Project names, decisions and why, current status."},
+	{ScopeSync, "Import your data", "Push episodes, facts and boundaries from a local Sephira database into this account."},
 	{ScopePropose, "Propose facts", "Submit facts for your approval. Never writes directly."},
 }
 
@@ -72,7 +74,7 @@ func InternalScopes(wire []string) []string {
 	seen := map[string]bool{}
 	for _, w := range wire {
 		w = strings.TrimSpace(w)
-		if !ValidWireScope(w) || w == ScopeOpenID || w == ScopeProfile {
+		if !ValidWireScope(w) || w == ScopeOpenID || w == ScopeProfile || w == ScopeSync {
 			continue
 		}
 		name := w

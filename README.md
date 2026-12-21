@@ -85,19 +85,24 @@ hermes: 0 new episodes
 | Hybrid search | FTS5 BM25 plus embeddings fused with RRF when `SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` point at an OpenAI-compatible endpoint; keyword-only otherwise |
 | Fact integrity | keyed facts carry immutable `fact_revisions`; a stale `expected_revision` is refused with error code `conflict`; `evidence_quote` is checked on read and stale/unverifiable facts are hidden from `get_context` |
 | Commit links | `sephira link` (also run after capture) links git commits within 2 minutes before to 20 minutes after an episode; `get_episode` returns them |
-| OAuth 2.1 + HTTP transport (unreleased) | `sephira serve` exposes OAuth 2.1 (dynamic client registration, PKCE S256 consent screen, 15-minute EdDSA access tokens, rotating 30-day refresh tokens, revocation), `POST /mcp` over stateless Streamable HTTP and `GET /bundle` behind a bearer token; grants are managed with `sephira grants list` / `sephira grants revoke <id>` |
-| OpenID Connect (unreleased) | the same server is a minimal OpenID Provider: `/.well-known/openid-configuration`, `/jwks.json` (Ed25519, RFC 7638 `kid`), `openid` and `profile` scopes, `id_token` with `nonce` and optional `name`, `/userinfo` |
-| Negative context (unreleased) | owner-authored rules for what agents must never say, in their own `boundaries` table: never FTS-indexed, never returned as facts or search hits, always delivered in `get_context.boundaries` and `/bundle.boundaries`; managed with `sephira boundary add "<rule>" [-scope s]` / `list` / `remove <id>` |
+| OAuth 2.1 + HTTP transport | `sephira serve` exposes OAuth 2.1 (dynamic client registration, PKCE S256 consent screen, 15-minute EdDSA access tokens, rotating 30-day refresh tokens, revocation), `POST /mcp` over stateless Streamable HTTP and `GET /bundle` behind a bearer token; grants are managed with `sephira grants list` / `sephira grants revoke <id>` |
+| OpenID Connect | the same server is a minimal OpenID Provider: `/.well-known/openid-configuration`, `/jwks.json` (Ed25519, RFC 7638 `kid`), `openid` and `profile` scopes, `id_token` with `nonce` and optional `name`, `/userinfo` |
+| Negative context | owner-authored rules for what agents must never say, in their own `boundaries` table: never FTS-indexed, never returned as facts or search hits, always delivered in `get_context.boundaries` and `/bundle.boundaries`; managed with `sephira boundary add "<rule>" [-scope s]` / `list` / `remove <id>` |
+| Hosted multi-account | `sephira serve -hosted`: `/signup`, `/login`, `/logout` and a home page; argon2id accounts, hashed 30-day sessions (HttpOnly, SameSite=Lax); `/oauth/authorize` needs a session, grants belong to the account and tokens carry its id as `sub`; each account's memory is `<data-dir>/users/<id>/sephira.db`; `sephira sync` pushes local episodes, active facts and boundaries to `POST /v1/import` (`sync` scope) |
 
 ## Commands
 
 ```
 sephira mcp
 sephira serve [-db path] [-addr 127.0.0.1:7837] [-issuer URL] [-key path] [-name "Display Name"]
+sephira serve -hosted [-data-dir dir] [-db control.db] [-addr addr] [-issuer URL]   # multi-account mode
 sephira grants [-db path] [list | revoke <id>]
 sephira boundary add "<rule>" [-scope identity|work|voice|preferences|projects] [-db path]
 sephira boundary list [-db path]
 sephira boundary remove <id> [-db path]
+sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for hosted mode; password on stdin
+sephira account list [-db path]
+sephira sync -server https://memory.example [-token-file path] [-db local.db] [-batch 500]
 sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
@@ -124,6 +129,23 @@ Over HTTP the granted scopes come from the bearer token's grant, not from `SEPHI
 OAuth access token. The Ed25519 signing key is created at `<db dir>/oauth-signing.key` (0600).
 `sephira grants list` shows each grant with its scopes, label and client; `sephira grants revoke
 <id>` invalidates its access and refresh tokens on the next request.
+
+Hosted mode (`sephira serve -hosted`): the same server also serves `/signup`, `/login`,
+`/logout` and a home page. Accounts, sessions and the OAuth tables live in the `-db`
+control database; each account's memory is one SQLite file under
+`<data-dir>/users/<account id>/sephira.db` (default data dir: `<db dir>/hosted`).
+`/oauth/authorize` requires a signed-in session (otherwise it redirects to
+`/login?next=…`), grants belong to the account, and tokens carry the account id as `sub`.
+Sessions are HttpOnly, SameSite=Lax cookies (Secure when the issuer is https), stored
+as SHA-256 hashes, 30 days; login attempts are limited to 10 per 15 minutes per client.
+Bootstrapping without the pages: `sephira account add <email> -name "…"` on the control
+database.
+
+Pushing a local database into a hosted account: the account signs an app in with the `sync`
+scope (plus any read scopes it wants), and `sephira sync -server <host>` sends episodes,
+active facts and boundaries in batches to `POST /v1/import`. The token comes from
+`$SEPHIRA_TOKEN` or `-token-file`. Import is idempotent by id, so re-running sync only adds
+what is new; one audit row `sync` is written per request.
 
 With `openid` in the grant the token endpoint also returns an `id_token` (`sub`, `aud`,
 `nonce`; `name` when `profile` is granted and `-name` was set); `GET /userinfo` returns the

@@ -30,6 +30,8 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 	issuer := fs.String("issuer", "", "public base URL (default http://<addr>)")
 	keyPath := fs.String("key", "", "Ed25519 signing key file (default <db dir>/oauth-signing.key)")
 	name := fs.String("name", "", "display name for the profile scope and /userinfo (optional)")
+	hosted := fs.Bool("hosted", false, "multi-account mode: sign-up/login pages and one data store per account")
+	dataDir := fs.String("data-dir", "", "hosted data directory (default <db dir>/hosted)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -63,8 +65,30 @@ func runServe(ctx context.Context, args []string, out io.Writer) error {
 		return fmt.Errorf("listen: %w", err)
 	}
 	oa := &oauth.Server{Store: st, Signer: signer, Issuer: iss, Name: strings.TrimSpace(*name)}
+	var handler http.Handler
+	if *hosted {
+		dir := *dataDir
+		if dir == "" {
+			dir = filepath.Join(filepath.Dir(path), "hosted")
+		}
+		stores := &accountStores{root: dir}
+		oa.CurrentUser = httpapi.SessionUser(st, nil)
+		oa.LoginPath = "/login"
+		oa.NameFor = func(sub string) string {
+			a, err := st.GetAccount(context.Background(), sub)
+			if err != nil {
+				return ""
+			}
+			return a.Name
+		}
+		handler = httpapi.NewHosted(st, oa, stores.get, strings.HasPrefix(iss, "https://"))
+		defer stores.closeAll()
+		fmt.Fprintf(out, "hosted mode: account data under %s\n", dir)
+	} else {
+		handler = httpapi.New(st, oa)
+	}
 	srv := &http.Server{
-		Handler:           httpapi.New(st, oa),
+		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "sephira http listening on http://%s (issuer %s)\n", ln.Addr(), iss)

@@ -3,48 +3,63 @@
 Version numbers describe the demo, not the ambition. Each version must be
 demonstrable in under a minute.
 
-## v0.1 — one memory, two agents
+## Shipped
 
-Goal: a developer with Claude Code and Hermes sees one memory answer from the
-other agent's history.
+### v0.1 — one memory, two agents
 
-- [x] Go module, MCP server over stdio (HTTP in v0.3)
+- [x] Go module, MCP server over stdio
 - [x] SQLite store with migrations: episodes, facts, audit
-- [x] Capture adapter: Claude Code JSONL (with fixtures)
-- [x] Capture adapter: Hermes sessions
+- [x] Capture adapters: Claude Code, Hermes
 - [x] Tools: `search_memory`
-- [x] stdio trust: the OS user is the identity, client name recorded in audit (OAuth in v0.3)
+- [x] stdio trust: the OS user is the identity, client name recorded in audit
 - [x] Audit log written on every read
 - [x] A question answered end to end: "what am I working on?"
 
-Not in v0.1: OAuth, hosted mode, write-back, embeddings (keyword search first).
+### v0.2 — retrieval quality, more sources
 
-## v0.2 — retrieval quality, more sources
+- [x] Adapters: Codex CLI, Gemini CLI, Cline, Roo Code, Cursor, OpenCode, Windsurf (fixtures; real-file checks pending on macOS, issue #28)
+- [x] Tool: `get_context`
+- [x] Hybrid search: FTS5 + embeddings via an OpenAI-compatible endpoint (bundled local model still open)
+- [x] Facts derivation and `remember` proposals with approval
+- [x] `get_episode`, fact revisions, evidence quotes, commit links
 
-- Adapters: Codex CLI, Gemini CLI, Cline, Roo Code
-- Tool: `get_context`
-- Hybrid search: FTS5 + local embeddings (BGE-small via ONNX)
-- Reranker once facts exceed a few hundred
-- Facts derivation job and `remember` proposals with approval
-- The 50-question eval set committed as a test
-- Abstain path with a test that expects "I don't know"
-- Cursor adapter (SQLite, version probe)
+### v0.3 — a real consent system
 
-## v0.3 — a real consent system
+- [x] OAuth 2.1 with dynamic client registration over Streamable HTTP (shipped in v0.10.0)
+- [x] Scope picker, grants, revocation, token expiry
+- [x] `/bundle` endpoint for voice and non-MCP clients
+- [x] Minimal audit view (`sephira audit`)
+- [x] Secret redaction, scope enforcement, refusal audit rows
 
-- OAuth 2.1 with dynamic client registration over Streamable HTTP
-- Scope picker, grants, revocation, token expiry
-- `/bundle` endpoint for voice and non-MCP clients
-- Minimal audit view (CLI first, then a page)
-- OpenCode, Windsurf adapters
-- Hosted mode: Postgres + RLS, same interface
+### v0.9 / v0.10 — transport, OIDC and negative context
+
+- [x] `POST /mcp` stateless Streamable HTTP with bearer tokens
+- [x] OpenID Connect layer: discovery, JWKS, `id_token`, `/userinfo`
+- [x] Negative context: `boundaries` table, CLI, delivered in `get_context` and `/bundle`
+- [x] ADR-6 (OIDC on the OAuth server) and ADR-7 (boundaries, not facts)
+
+### v0.11 — hosted accounts and sync
+
+- [x] Accounts (argon2id) and hashed 30-day sessions; `/signup`, `/login`, `/logout`
+- [x] Session-gated consent; grants belong to the account; tokens carry the account id as `sub`
+- [x] One SQLite store per account under `<data-dir>/users/<id>/sephira.db`
+- [x] `sephira sync` / `POST /v1/import` with the `sync` scope, idempotent by id
+- [ ] Deploy behind Caddy/TLS on a real domain, backups with the key off-box, smoke test with a real OIDC client (issue #57, slice 5)
+
+## Next
+
+- Public provider smoke test with a standard OIDC client and a "Continue with your context" demo
+- Audit page (CLI is done)
+- Bundled local embedding model
+- Hosted mode at scale: Postgres + RLS behind the same interface
+- Deletion/tombstone propagation on sync
 
 ## Later, only if users ask
 
 - Zed (LMDB), VS Code Copilot
 - OS-level fallback capture for cloud-only agents
-- SDK for apps, "Sign in with your context" (OIDC)
-- Delegation: attenuated tokens an agent can pass to another agent
+- SDK for apps
+- Delegation: attenuated tokens an agent may pass to another agent
 - Team mode: shared org context with per-person scopes
 
 ## Non-goals for the whole project

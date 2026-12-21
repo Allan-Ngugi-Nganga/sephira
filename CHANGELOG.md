@@ -7,6 +7,50 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-21
+
+### Added (hosted mode)
+
+- `sync` scope (shown on the consent screen as "Import your data") and `POST /v1/import`:
+  idempotent-by-id import of episodes, active facts and boundaries into the caller's store
+  (max 5000 items per array, 32 MiB body); returns per-type `received / imported / existing`
+  counts; one audit row `action: "sync"` with the number of new rows per request; 403
+  `scope_denied` without the scope.
+- `sephira sync -server URL [-token-file path] [-db path] [-batch n]`: exports the local
+  database (all episodes, active facts, boundaries) and posts it in batches; reads the
+  access token from `$SEPHIRA_TOKEN` or `-token-file` (never from the command line).
+- Store import helpers: `AllEpisodes`, `ImportEpisode`, `ImportFact`, `ImportBoundary`
+  (preserve ids, skip existing rows, reject non-active facts).
+
+- `sephira serve -hosted [-data-dir dir]`: sign-up (`/signup`), login (`/login`), logout
+  (`/logout`) and a home page showing the signed-in account and the issuer URL. Accounts,
+  sessions and OAuth tables live in the control database; each account's memory is
+  `<data-dir>/users/<id>/sephira.db`, resolved from the bearer token's `sub` for `/mcp`
+  and `/bundle`. Account ids are validated (`usr_` + 12 hex) so a token subject cannot
+  escape the data directory.
+- Sessions: opaque 32-byte tokens in an HttpOnly, SameSite=Lax (Secure over https) cookie,
+  stored as SHA-256 hashes with a 30-day expiry; logout and expiry revoke them. Login
+  attempts are limited to 10 per 15 minutes per client.
+- `/oauth/authorize` in hosted mode requires a signed-in session (`/login?next=…`
+  redirect otherwise); grants are owned by the account and access/ID tokens carry the
+  account id as `sub`; the `profile` `name` claim and `/userinfo` name come from the
+  account.
+- `store.Grant.UserID` and `oauth.Server.CurrentUser`, `LoginPath` and `NameFor` hooks.
+
+### Changed
+
+- OAuth grants carry `user_id` (default `usr_local`) for the hosted multi-account path.
+
+### Added (hosted accounts, groundwork)
+
+- Migration v10: `accounts(id, email UNIQUE, name, password_hash, created_at)` and
+  `sessions(token_hash, account_id, created_at, expires_at, revoked_at)`.
+- `internal/auth`: argon2id password hashing (19 MiB, t=2, p=1, PHC string format) using
+  `golang.org/x/crypto/argon2` — the dependency exists because the standard library has
+  no password KDF and hand-rolled hashing is not acceptable for account passwords.
+- `sephira account add <email> [-name "Display Name"]` (password read from stdin) and
+  `sephira account list` for bootstrapping accounts.
+
 ## [0.10.0] - 2026-12-21
 
 ### Added

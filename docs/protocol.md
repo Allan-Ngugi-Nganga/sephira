@@ -45,12 +45,14 @@ the server never returns content outside it.
 | `preferences` | timezone, tools, formatting, standing rules | how to answer |
 | `projects` | project names, decisions and why, current status | "what am I working on" |
 
-Plus one write scope, granted separately: `propose` — may submit facts for
-approval (section 4.4). It never grants a direct write.
+Plus two write scopes, granted separately: `propose` — may submit facts for
+approval (section 4.4); and `sync` — may import episodes, active facts and
+boundaries into the caller's own store through `POST /v1/import` (section 7.1).
+Neither grants a read scope or a direct write to facts.
 
 Two OpenID Connect scopes grant no memory content: `openid` issues an ID token and
 enables `/userinfo`; `profile` adds the display `name` to both. Neither maps to a
-read scope (section 5.1).
+read scope (section 5.1). `sync` also maps to no read scope.
 
 Every tool call is scoped; `scopes` in the input is optional and defaults to the
 token's granted scopes. Asking for a scope the token does not hold is
@@ -279,7 +281,9 @@ The same server is a minimal OpenID Provider:
 When the granted scope includes `openid`, `POST /oauth/token` also returns `id_token`:
 JWT EdDSA with `iss`, `sub`, `aud` (the client id), `iat`, `exp`, `nonce` (echoed from
 the authorize request when present), and `name` when `profile` is granted and the
-server has a display name. `openid` and `profile` grant no memory content.
+server has a display name. `openid` and `profile` grant no memory content. `sub` is
+`usr_local` in single-user mode and the account id (`usr_…`) in hosted mode, where
+`/oauth/authorize` requires a signed-in session.
 
 ## 6. Errors
 
@@ -304,6 +308,26 @@ start returns a compact context card.
 `max_tokens` bounds the facts and episodes text (four runes per token); `boundaries`
 is always returned in full outside that budget (section 4.6). Cacheable for 60
 seconds.
+
+### 7.1 `POST /v1/import` (v0.11)
+
+Hosted mode (and any account store): a bearer token with the `sync` scope pushes a
+local database into the caller's store. Body JSON:
+
+```
+{"episodes": [{"id","source","role","ts","text","conversation_id","project","scope"}],
+ "facts": [{"id","claim","scope","source_episode_id","valid_from","key","evidence_quote"}],
+ "boundaries": [{"id","rule","scope","created_at"}]}
+```
+
+Any array may be omitted. Each array holds at most 5000 items and the body at most
+32 MiB. Import is idempotent by id: a row that already exists is left untouched and
+counted as `existing`. Only active facts are imported; fact keys, revisions and
+evidence quotes are kept. Response:
+`{"episodes": {"received","imported","existing"}, "facts": {...}, "boundaries": {...}}`.
+Missing `sync` scope → 403 `scope_denied`. Malformed JSON or an invalid item → 400
+`invalid_input`; items processed earlier in the same request stay imported. One audit
+row with `action: "sync"` and the number of new rows is written per request (no ids).
 
 ## 8. Audit record
 
