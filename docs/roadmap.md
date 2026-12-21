@@ -63,8 +63,18 @@ demonstrable in under a minute.
 - [x] 32-second demo clip in the README (`docs/demo.gif` + `docs/demo.mp4`):
   capture → Claude Desktop calls `search_memory` → `sephira audit` shows the read
 - [x] Hosted audit page (`GET /audit`, session-gated, last 200 rows of the account's own
-  chain) linked from the home page (v0.13.0); hosted provider redeployed, now running
-  v0.13.0 at `https://sephira.ngugi.work`
+  chain) linked from the home page (v0.13.0)
+
+### v0.13 – v0.15 — hosted audit page, forgetting, CLI hardening
+
+- [x] Hosted audit page at `/audit`; `scripts/oidc-smoke.py` (19/19 against the hosted
+  provider); hosted provider redeployed through v0.15.0
+- [x] `sephira forget` (episode or fact) with content-free tombstones and sync deletion
+  propagation (v0.14.0, issue #83)
+- [x] CLI hardening (v0.15.0): `audit -verify`, `search -scope/-since/-until`,
+  `doctor -json`, `capture -dry-run` (issues #67, #69, #70, #71)
+- [x] Site moved to `https://ngugi.work/sephira/` with a project page at
+  `https://ngugi.work/projects/sephira`; GitHub About links the site
 - [x] Launch-ready repo: README (why, works with, demo), CI badge, issue templates,
   Discussions, topics, eight `good first issue` items, history rewritten to
   milestone commits
@@ -78,9 +88,8 @@ demonstrable in under a minute.
 - Bundled local embedding model — issue #82
 - ~~Deletion (`sephira forget`) and tombstone propagation on sync~~ — shipped in v0.14.0 (issue #83)
 - Hosted mode at scale: Postgres + RLS behind the same interface — issue #84
-- Good first issues (#66–#73): client setup guide, `doctor -json`, export/import
-  bundle, `audit -verify`, `capture -dry-run`, `search -scope`,
-  adapter fuzz tests, architecture page
+- Good first issues left (#66, #68, #72, #73): client setup guide, export/import
+  bundle, adapter fuzz tests, architecture page
 
 ## Later, only if users ask
 
