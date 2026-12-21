@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/Allan-Ngugi-Nganga/sephira/discussions
+    about: Open a Discussion for questions, setup help and ideas.

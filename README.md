@@ -1,5 +1,6 @@
 # sephira
 
+[![CI](https://github.com/Allan-Ngugi-Nganga/sephira/actions/workflows/ci.yml/badge.svg)](https://github.com/Allan-Ngugi-Nganga/sephira/actions/workflows/ci.yml)
 [![Go 1.27](https://img.shields.io/badge/go-1.27-00ADD8.svg)](go.mod)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
@@ -12,9 +13,22 @@ Cursor, Codex, Hermes and the rest already write to disk, keeps them in one loca
 store, and hands any MCP client a scoped slice of it, with an audit trail and a way
 to revoke.
 
-Status: **working prototype.** Capture, search, facts, audit and the MCP server run
-end to end. See [What works today](#what-works-today) for what is real and what is
-still fixture-only.
+Status: **v0.12.** Capture, search, facts, consent (OAuth 2.1 + OIDC), negative
+context, hosted accounts and sync run end to end. See
+[What works today](#what-works-today) for what is real and what is still fixture-only.
+
+## Demo
+
+<!-- docs/demo.gif — 60-second screen capture, recorded on macOS. Add the GIF here before launch. -->
+> 60-second demo (recording): a fresh chat answers *"what am I working on?"* from what
+> another agent wrote on this machine — then a scope you turned off returns `scope_denied`.
+
+## Works with
+
+Any MCP client: Claude Code · Claude Desktop · Cursor · Codex CLI · Gemini CLI ·
+Hermes · Cline · Roo Code · Windsurf · OpenCode · Zed.
+Capture sources: Claude Code, Codex CLI, Cursor, Gemini CLI, Hermes, Cline, Roo
+Code, Windsurf, OpenCode, Antigravity.
 
 ## Try it in a minute
 
@@ -55,6 +69,24 @@ hermes: 6456 new episodes
 $ bin/sephira capture -source hermes -db ./sephira.db
 hermes: 0 new episodes
 ```
+
+## Why not just another memory server
+
+Most memory tools for agents answer "what did we talk about?". Sephira also answers
+*"who is allowed to know it, and can I prove what was read?"*
+
+- *Scopes on every turn* — five read scopes; the granted set travels with the token,
+  and an out-of-scope request returns `scope_denied` and is recorded.
+- *Consent you can read and revoke* — OAuth 2.1 with dynamic client registration,
+  PKCE S256 and a plain-language consent screen where scopes can be deselected;
+  revoking a grant invalidates its access and refresh tokens on the next request.
+- *Receipts* — every tool call writes a hash-chained audit row, refusals included.
+- *Negative context* — boundaries (*"never mention …"*) live apart from facts, are
+  never searchable and travel with every context payload.
+- *Facts with provenance* — revisions, evidence quotes checked at read time, and
+  agent proposals that need your approval.
+- *Local-first* — one static Go binary, one SQLite file, no CGO, no cloud dependency;
+  the hosted provider is the same binary with accounts.
 
 ## What it does
 
@@ -170,6 +202,13 @@ error line and the rest still capture.
 - [`docs/capture-matrix.md`](docs/capture-matrix.md) — where each agent stores history
 - [`docs/roadmap.md`](docs/roadmap.md) — v0.1 to v0.3
 - [`AGENTS.md`](AGENTS.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md) — how to work here
+
+## Contributing
+
+Contributions are welcome; read [`CONTRIBUTING.md`](CONTRIBUTING.md) first. Good
+starting points are labelled `good first issue` — capture adapters, client guides and
+small CLI features. Questions, ideas and "it broke" reports: open an issue or a
+Discussion.
 
 ## Licence
 
