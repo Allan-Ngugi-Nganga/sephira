@@ -4,6 +4,8 @@ import "strings"
 
 // Wire scope names (docs/protocol.md §5).
 const (
+	ScopeOpenID          = "openid"
+	ScopeProfile         = "profile"
 	ScopeReadIdentity    = "read:identity"
 	ScopeReadWork        = "read:work"
 	ScopeReadVoice       = "read:voice"
@@ -21,6 +23,8 @@ type ScopeInfo struct {
 
 // AllScopes is the canonical order shown on the consent screen.
 var AllScopes = []ScopeInfo{
+	{ScopeOpenID, "Sign you in", "Issues an ID token with your user id for this app."},
+	{ScopeProfile, "Display name", "Adds your display name to the ID token and userinfo."},
 	{ScopeReadIdentity, "Who you are", "Name, location, education, one-line description."},
 	{ScopeReadWork, "Work history", "Roles, clients, what shipped, numbers."},
 	{ScopeReadVoice, "Voice and writing", "Writing samples, tone, idioms, things never said."},
@@ -68,7 +72,7 @@ func InternalScopes(wire []string) []string {
 	seen := map[string]bool{}
 	for _, w := range wire {
 		w = strings.TrimSpace(w)
-		if !ValidWireScope(w) {
+		if !ValidWireScope(w) || w == ScopeOpenID || w == ScopeProfile {
 			continue
 		}
 		name := w
