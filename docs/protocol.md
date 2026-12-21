@@ -1,8 +1,8 @@
 # Protocol
 
-The contract between an MCP client and the sephira server. v0.1 is stdio only;
-HTTP with OAuth arrives in v0.3. Anything not written here is not part of the
-contract.
+The contract between an MCP client and the sephira server. Two transports: stdio
+(`sephira mcp`) and stateless Streamable HTTP with OAuth 2.1 (`POST /mcp`).
+Anything not written here is not part of the contract.
 
 Status: draft. Changes are additive until v1.0.
 
