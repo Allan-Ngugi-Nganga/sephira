@@ -13,7 +13,7 @@ Cursor, Codex, Hermes and the rest already write to disk, keeps them in one loca
 store, and hands any MCP client a scoped slice of it, with an audit trail and a way
 to revoke.
 
-Status: **v0.12.** Capture, search, facts, consent (OAuth 2.1 + OIDC), negative
+Status: **v0.12.1.** Capture, search, facts, consent (OAuth 2.1 + OIDC), negative
 context, hosted accounts and sync run end to end. See
 [What works today](#what-works-today) for what is real and what is still fixture-only.
 
