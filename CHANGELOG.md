@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- OAuth 2.1 authorization server (`sephira serve`): dynamic client registration (RFC 7591),
+  authorization code with PKCE S256 and a plain-language consent screen where scopes can be
+  deselected, EdDSA (Ed25519) access tokens valid for 15 minutes, opaque 30-day refresh tokens
+  rotated on use, revocation endpoint, and `/.well-known/oauth-protected-resource` /
+  `/.well-known/oauth-authorization-server` metadata.
+- Store migration v8: `oauth_clients`, `oauth_grants`, `oauth_codes`, `oauth_refresh_tokens`,
+  `oauth_access_tokens` (codes and refresh tokens stored as SHA-256 hashes only).
+- Streamable HTTP transport: `sephira serve` exposes stateless `POST /mcp` (JSON-RPC with the
+  same four tools), with per-request scopes taken from the bearer token's grant and the audit
+  actor set to `http:<client_id>`; missing, expired or revoked tokens get `401` with a
+  `WWW-Authenticate` challenge pointing at the protected-resource metadata; `GET /healthz`.
+- `sephira grants list` and `sephira grants revoke <id>`.
+- `GET /bundle?scope=<scope>&max_tokens=<n>`: compact context card (active facts and recent
+  episodes of one granted scope), trimmed to the token budget, `Cache-Control: private, max-age=60`.
+
+### Changed
+
+- The MCP server can be built for one authenticated principal (`mcp.NewScopedServer`) instead of
+  reading `SEPHIRA_SCOPES`; stdio behaviour is unchanged.
+
 ## [0.8.0] - 2026-12-20
 
 ### Added
