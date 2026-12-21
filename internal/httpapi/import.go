@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/oauth"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
@@ -15,9 +16,17 @@ const (
 )
 
 type importPayload struct {
-	Episodes   []store.Episode  `json:"episodes"`
-	Facts      []store.Fact     `json:"facts"`
-	Boundaries []store.Boundary `json:"boundaries"`
+	Episodes   []store.Episode   `json:"episodes"`
+	Facts      []store.Fact      `json:"facts"`
+	Boundaries []store.Boundary  `json:"boundaries"`
+	Deleted    []store.Tombstone `json:"deleted"`
+}
+
+// deleteCount reports how many deletion tombstones were received and how many
+// actually removed a row.
+type deleteCount struct {
+	Received int `json:"received"`
+	Deleted  int `json:"deleted"`
 }
 
 type importCount struct {
@@ -30,11 +39,13 @@ type importSummary struct {
 	Episodes   importCount `json:"episodes"`
 	Facts      importCount `json:"facts"`
 	Boundaries importCount `json:"boundaries"`
+	Deleted    deleteCount `json:"deleted"`
 }
 
 // handleImport answers POST /v1/import: a bearer token with the `sync` scope
-// pushes episodes, facts and boundaries from a local database into the
-// caller's store. Everything is idempotent by id: existing rows are kept.
+// pushes episodes, facts, boundaries and deletion tombstones from a local
+// database into the caller's store. Everything is idempotent by id: existing
+// rows are kept and tombstones for rows that are already gone are harmless.
 func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 	p := principalFrom(r.Context())
 	if !containsWire(p.Scopes, oauth.ScopeSync) {
@@ -47,9 +58,15 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 		writeHTTPError(w, http.StatusBadRequest, "invalid_input", "body must be a JSON object with episodes, facts and boundaries")
 		return
 	}
-	if len(in.Episodes) > maxImportItems || len(in.Facts) > maxImportItems || len(in.Boundaries) > maxImportItems {
+	if len(in.Episodes) > maxImportItems || len(in.Facts) > maxImportItems || len(in.Boundaries) > maxImportItems || len(in.Deleted) > maxImportItems {
 		writeHTTPError(w, http.StatusBadRequest, "invalid_input", "at most 5000 items per array")
 		return
+	}
+	for i, t := range in.Deleted {
+		if strings.TrimSpace(t.ID) == "" || (t.Kind != store.TombstoneEpisode && t.Kind != store.TombstoneFact) {
+			writeHTTPError(w, http.StatusBadRequest, "invalid_input", "deleted at index "+strconv.Itoa(i)+" is invalid")
+			return
+		}
 	}
 	st := s.dataStore(r.Context())
 	var sum importSummary
@@ -92,7 +109,16 @@ func (s *Server) handleImport(w http.ResponseWriter, r *http.Request) {
 			sum.Boundaries.Existing++
 		}
 	}
-	total := sum.Episodes.Imported + sum.Facts.Imported + sum.Boundaries.Imported
+	sum.Deleted.Received = len(in.Deleted)
+	if len(in.Deleted) > 0 {
+		removed, err := st.ApplyTombstones(r.Context(), in.Deleted)
+		if err != nil {
+			writeHTTPError(w, http.StatusInternalServerError, "internal", "could not apply deletions")
+			return
+		}
+		sum.Deleted.Deleted = removed
+	}
+	total := sum.Episodes.Imported + sum.Facts.Imported + sum.Boundaries.Imported + sum.Deleted.Deleted
 	if err := st.AppendAudit(r.Context(), store.AuditEntry{
 		Actor:       "http:" + p.ClientID,
 		Action:      "sync",

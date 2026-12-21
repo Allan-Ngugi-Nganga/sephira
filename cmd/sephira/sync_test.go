@@ -22,6 +22,7 @@ type syncRecorder struct {
 	episodes int
 	facts    int
 	boundary int
+	deleted  int
 	status   int
 }
 
@@ -34,6 +35,7 @@ func (s *syncRecorder) handler(w http.ResponseWriter, r *http.Request) {
 		Episodes   []json.RawMessage `json:"episodes"`
 		Facts      []json.RawMessage `json:"facts"`
 		Boundaries []json.RawMessage `json:"boundaries"`
+		Deleted    []json.RawMessage `json:"deleted"`
 	}
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	s.mu.Lock()
@@ -41,6 +43,7 @@ func (s *syncRecorder) handler(w http.ResponseWriter, r *http.Request) {
 	s.episodes += len(in.Episodes)
 	s.facts += len(in.Facts)
 	s.boundary += len(in.Boundaries)
+	s.deleted += len(in.Deleted)
 	status := s.status
 	s.mu.Unlock()
 	if status != 0 {
@@ -52,6 +55,7 @@ func (s *syncRecorder) handler(w http.ResponseWriter, r *http.Request) {
 		"episodes":   map[string]int{"received": len(in.Episodes), "imported": len(in.Episodes), "existing": 0},
 		"facts":      map[string]int{"received": len(in.Facts), "imported": len(in.Facts), "existing": 0},
 		"boundaries": map[string]int{"received": len(in.Boundaries), "imported": len(in.Boundaries), "existing": 0},
+		"deleted":    map[string]int{"received": len(in.Deleted), "deleted": len(in.Deleted)},
 	}
 	_ = json.NewEncoder(w).Encode(resp)
 }
@@ -147,5 +151,47 @@ func TestSyncCLIValidation(t *testing.T) {
 	}
 	if err := runSync(ctx, []string{"-server", "https://example.com", "-db", dbPath, "-token-file", filepath.Join(t.TempDir(), "missing")}, &out); err == nil {
 		t.Fatalf("missing token file accepted")
+	}
+}
+
+func TestSyncCLIPropagatesDeletion(t *testing.T) {
+	ctx := context.Background()
+	dbPath := filepath.Join(t.TempDir(), "local.db")
+	st, err := store.Open(ctx, dbPath)
+	if err != nil {
+		t.Fatalf("open store: %v", err)
+	}
+	ts := time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)
+	ep1, err := st.AddEpisode(ctx, store.Episode{Source: "test", Role: "user", TS: ts, Scope: "work", Text: "forget me"})
+	if err != nil {
+		t.Fatalf("add episode: %v", err)
+	}
+	if _, err := st.AddEpisode(ctx, store.Episode{Source: "test", Role: "user", TS: ts.Add(time.Minute), Scope: "work", Text: "keep me"}); err != nil {
+		t.Fatalf("add episode: %v", err)
+	}
+	if _, err := st.AddFact(ctx, store.Fact{Claim: "Derived fact.", Scope: "work", SourceEpisodeID: ep1.ID}); err != nil {
+		t.Fatalf("add fact: %v", err)
+	}
+	if kind, found, err := st.Forget(ctx, ep1.ID, "cli"); err != nil || !found || kind != store.TombstoneEpisode {
+		t.Fatalf("forget: %q %v %v", kind, found, err)
+	}
+	_ = st.Close()
+
+	rec := &syncRecorder{}
+	tsrv := httptest.NewServer(http.HandlerFunc(rec.handler))
+	defer tsrv.Close()
+	t.Setenv("SEPHIRA_TOKEN", "test-token")
+	var out bytes.Buffer
+	if err := runSync(ctx, []string{"-server", tsrv.URL, "-db", dbPath}, &out); err != nil {
+		t.Fatalf("sync: %v", err)
+	}
+	if rec.deleted != 2 { // the episode plus the fact derived from it
+		t.Fatalf("server saw deleted=%d, want 2", rec.deleted)
+	}
+	if !strings.Contains(out.String(), "2/2 deleted") {
+		t.Fatalf("output = %q", out.String())
+	}
+	if rec.episodes != 1 { // only the kept episode is pushed
+		t.Fatalf("server saw episodes=%d, want 1", rec.episodes)
 	}
 }

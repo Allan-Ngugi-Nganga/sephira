@@ -22,10 +22,16 @@ type syncCount struct {
 	Existing int `json:"existing"`
 }
 
+type syncDeleted struct {
+	Received int `json:"received"`
+	Deleted  int `json:"deleted"`
+}
+
 type syncSummary struct {
-	Episodes   syncCount `json:"episodes"`
-	Facts      syncCount `json:"facts"`
-	Boundaries syncCount `json:"boundaries"`
+	Episodes   syncCount   `json:"episodes"`
+	Facts      syncCount   `json:"facts"`
+	Boundaries syncCount   `json:"boundaries"`
+	Deleted    syncDeleted `json:"deleted"`
 }
 
 func (t *syncSummary) add(s syncSummary) {
@@ -38,10 +44,13 @@ func (t *syncSummary) add(s syncSummary) {
 	t.Boundaries.Received += s.Boundaries.Received
 	t.Boundaries.Imported += s.Boundaries.Imported
 	t.Boundaries.Existing += s.Boundaries.Existing
+	t.Deleted.Received += s.Deleted.Received
+	t.Deleted.Deleted += s.Deleted.Deleted
 }
 
-// runSync pushes episodes, active facts and boundaries from the local database
-// to a hosted Sephira account (POST /v1/import, bearer token with `sync`).
+// runSync pushes episodes, active facts, boundaries and deletion tombstones
+// from the local database to a hosted Sephira account (POST /v1/import, bearer
+// token with `sync`).
 func runSync(ctx context.Context, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("sync", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -92,6 +101,10 @@ func runSync(ctx context.Context, args []string, out io.Writer) error {
 		return err
 	}
 	boundaries, err := st.ListBoundaries(ctx, false)
+	if err != nil {
+		return err
+	}
+	tombstones, err := st.ListTombstones(ctx)
 	if err != nil {
 		return err
 	}
@@ -150,10 +163,19 @@ func runSync(ctx context.Context, args []string, out io.Writer) error {
 		}
 		total.add(sum)
 	}
-	fmt.Fprintf(out, "synced %d/%d episodes, %d/%d facts, %d/%d boundaries (%d already present) to %s\n",
+	for i := 0; i < len(tombstones); i += *batch {
+		end := min(i+*batch, len(tombstones))
+		sum, err := send(map[string]any{"deleted": tombstones[i:end]})
+		if err != nil {
+			return err
+		}
+		total.add(sum)
+	}
+	fmt.Fprintf(out, "synced %d/%d episodes, %d/%d facts, %d/%d boundaries, %d/%d deleted (%d already present) to %s\n",
 		total.Episodes.Imported, total.Episodes.Received,
 		total.Facts.Imported, total.Facts.Received,
 		total.Boundaries.Imported, total.Boundaries.Received,
+		total.Deleted.Deleted, total.Deleted.Received,
 		total.Episodes.Existing+total.Facts.Existing+total.Boundaries.Existing, serverURL)
 	return nil
 }

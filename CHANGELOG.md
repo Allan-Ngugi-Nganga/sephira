@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `sephira forget <episode-id|fact-id> [-db path]`: removes an episode (its FTS entry via
+  the delete trigger, embeddings, commit links, pending proposals and the facts that cite
+  it as their source episode) or one fact with its revisions. Records content-free
+  tombstones (migration v11) and one audit row `action: "forget"` with the scope and a
+  count only.
+- Sync deletions: `sephira sync` sends tombstones as `deleted: [{id, kind, deleted_at}]`
+  to `POST /v1/import`; the hosted store removes the matching rows (the episode cascade
+  applies) and the response adds `deleted: {received, deleted}`. Idempotent: a tombstone
+  for a row that is already gone counts as received, not deleted.
+- Protocol §7.1 and §8 document tombstones and `forget`; §10 no longer claims hosted mode
+  is not part of this version.
+
 ## [0.13.0] - 2026-12-21
 
 ### Added

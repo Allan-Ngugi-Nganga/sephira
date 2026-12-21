@@ -166,3 +166,67 @@ func TestHostedImportIsolation(t *testing.T) {
 		t.Fatalf("bob import stored despite missing scope")
 	}
 }
+
+func TestImportAppliesTombstones(t *testing.T) {
+	e := newTestEnv(t)
+	access, _, _ := e.mint("sync read:work", "sync client")
+	if code, body := e.postImport(access, importTestPayload); code != 200 {
+		t.Fatalf("import: %d %s", code, body)
+	}
+
+	// A tombstone for the imported episode removes it and the fact that cites it.
+	del := `{"deleted":[{"id":"e_sync1","kind":"episode","deleted_at":"2026-12-21T10:00:00Z"}]}`
+	code, body := e.postImport(access, del)
+	if code != 200 {
+		t.Fatalf("delete import: %d %s", code, body)
+	}
+	var sum importSummary
+	if err := json.Unmarshal([]byte(body), &sum); err != nil {
+		t.Fatalf("summary: %v", err)
+	}
+	if sum.Deleted.Received != 1 || sum.Deleted.Deleted != 1 {
+		t.Fatalf("deleted summary = %+v", sum.Deleted)
+	}
+	_, mcpBody := e.rpc(access, `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"search_memory","arguments":{"query":"zebra"}}}`)
+	if strings.Contains(mcpBody, "e_sync1") {
+		t.Fatalf("forgotten episode still searchable: %s", mcpBody)
+	}
+	_, _, bundle := e.get("/bundle?scope=work", access)
+	if strings.Contains(string(bundle), "Imported fact about zebra.") {
+		t.Fatalf("derived fact still in bundle: %s", bundle)
+	}
+	if !strings.Contains(string(bundle), "Never mention zebra.") {
+		t.Fatalf("boundary should survive: %s", bundle)
+	}
+
+	// Again: already gone, so it counts as received but not deleted.
+	code, body = e.postImport(access, del)
+	if code != 200 {
+		t.Fatalf("second delete import: %d %s", code, body)
+	}
+	sum = importSummary{}
+	_ = json.Unmarshal([]byte(body), &sum)
+	if sum.Deleted.Received != 1 || sum.Deleted.Deleted != 0 {
+		t.Fatalf("second deleted summary = %+v", sum.Deleted)
+	}
+
+	// The fact can also be named directly once it exists.
+	code, body = e.postImport(access, importTestPayload)
+	if code != 200 {
+		t.Fatalf("re-import: %d %s", code, body)
+	}
+	code, body = e.postImport(access, `{"deleted":[{"id":"f_sync1","kind":"fact","deleted_at":"2026-12-21T10:00:00Z"}]}`)
+	if code != 200 {
+		t.Fatalf("fact tombstone: %d %s", code, body)
+	}
+	sum = importSummary{}
+	_ = json.Unmarshal([]byte(body), &sum)
+	if sum.Deleted.Deleted != 1 {
+		t.Fatalf("fact tombstone summary = %+v", sum.Deleted)
+	}
+
+	// Unknown kind is rejected.
+	if code, _ := e.postImport(access, `{"deleted":[{"id":"b_sync1","kind":"boundary","deleted_at":"2026-12-21T10:00:00Z"}]}`); code != 400 {
+		t.Fatalf("unknown kind status = %d", code)
+	}
+}

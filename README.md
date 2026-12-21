@@ -138,6 +138,7 @@ sephira boundary remove <id> [-db path]
 sephira account add <email> [-name "Display Name"] [-db path]   # bootstrap for hosted mode; password on stdin
 sephira account list [-db path]
 sephira sync -server https://memory.example [-token-file path] [-db local.db] [-batch 500]
+sephira forget <episode-id|fact-id> [-db path]
 sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
@@ -180,9 +181,13 @@ database.
 
 Pushing a local database into a hosted account: the account signs an app in with the `sync`
 scope (plus any read scopes it wants), and `sephira sync -server <host>` sends episodes,
-active facts and boundaries in batches to `POST /v1/import`. The token comes from
-`$SEPHIRA_TOKEN` or `-token-file`. Import is idempotent by id, so re-running sync only adds
-what is new; one audit row `sync` is written per request.
+active facts, boundaries and deletion tombstones in batches to `POST /v1/import`. The token
+comes from `$SEPHIRA_TOKEN` or `-token-file`. Import is idempotent by id, so re-running sync
+only adds what is new; one audit row `sync` is written per request. `sephira forget
+<episode-id|fact-id>` removes a row locally (an episode takes its derived facts, embeddings,
+links and pending proposals with it), leaves a content-free tombstone and an audit row with
+`action: "forget"` (scope and count only, no content, no ids), and the next sync removes the
+same rows in the hosted account.
 
 With `openid` in the grant the token endpoint also returns an `id_token` (`sub`, `aud`,
 `nonce`; `name` when `profile` is granted and `-name` was set); `GET /userinfo` returns the
