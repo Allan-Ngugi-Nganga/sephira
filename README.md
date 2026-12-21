@@ -85,11 +85,14 @@ hermes: 0 new episodes
 | Hybrid search | FTS5 BM25 plus embeddings fused with RRF when `SEPHIRA_EMBED_URL` and `SEPHIRA_EMBED_MODEL` point at an OpenAI-compatible endpoint; keyword-only otherwise |
 | Fact integrity | keyed facts carry immutable `fact_revisions`; a stale `expected_revision` is refused with error code `conflict`; `evidence_quote` is checked on read and stale/unverifiable facts are hidden from `get_context` |
 | Commit links | `sephira link` (also run after capture) links git commits within 2 minutes before to 20 minutes after an episode; `get_episode` returns them |
+| OAuth 2.1 + HTTP transport (unreleased) | `sephira serve` exposes OAuth 2.1 (dynamic client registration, PKCE S256 consent screen, 15-minute EdDSA access tokens, rotating 30-day refresh tokens, revocation), `POST /mcp` over stateless Streamable HTTP and `GET /bundle` behind a bearer token; grants are managed with `sephira grants list` / `sephira grants revoke <id>` |
 
 ## Commands
 
 ```
 sephira mcp
+sephira serve [-db path] [-addr 127.0.0.1:7837] [-issuer URL] [-key path]
+sephira grants [-db path] [list | revoke <id>]
 sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
@@ -109,7 +112,13 @@ Hybrid search is opt-in: set `SEPHIRA_EMBED_URL` (OpenAI-compatible base URL, e.
 `sephira index` once to embed existing episodes. `sephira link` attaches git commits to episodes
 from the episode's project directory.
 Scopes: `SEPHIRA_SCOPE` sets the default capture scope (also `-scope`), and `SEPHIRA_SCOPES`
-restricts what the MCP server may return (default: all five read scopes plus `propose`).
+restricts what the MCP server may return over stdio (default: all five read scopes plus `propose`).
+Over HTTP the granted scopes come from the bearer token's grant, not from `SEPHIRA_SCOPES`.
+
+`sephira serve` listens on loopback by default; `/healthz` is open, `/mcp` and `/bundle` need an
+OAuth access token. The Ed25519 signing key is created at `<db dir>/oauth-signing.key` (0600).
+`sephira grants list` shows each grant with its scopes, label and client; `sephira grants revoke
+<id>` invalidates its access and refresh tokens on the next request.
 
 `sephira doctor` prints where each capture source looks for history, whether that path
 exists and how many session files it holds — run it first when a capture reports zero.
