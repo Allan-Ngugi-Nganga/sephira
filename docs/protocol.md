@@ -46,8 +46,9 @@ the server never returns content outside it.
 | `projects` | project names, decisions and why, current status | "what am I working on" |
 
 Plus two write scopes, granted separately: `propose` — may submit facts for
-approval (section 4.4); and `sync` — may import episodes, active facts and
-boundaries into the caller's own store through `POST /v1/import` (section 7.1).
+approval (section 4.4); and `sync` — may import episodes, active facts,
+boundaries and deletion tombstones into the caller's own store through
+`POST /v1/import` (section 7.1).
 Neither grants a read scope or a direct write to facts.
 
 Two OpenID Connect scopes grant no memory content: `openid` issues an ID token and
@@ -317,17 +318,23 @@ local database into the caller's store. Body JSON:
 ```
 {"episodes": [{"id","source","role","ts","text","conversation_id","project","scope"}],
  "facts": [{"id","claim","scope","source_episode_id","valid_from","key","evidence_quote"}],
- "boundaries": [{"id","rule","scope","created_at"}]}
+ "boundaries": [{"id","rule","scope","created_at"}],
+ "deleted": [{"id","kind","deleted_at"}]}
 ```
 
 Any array may be omitted. Each array holds at most 5000 items and the body at most
 32 MiB. Import is idempotent by id: a row that already exists is left untouched and
 counted as `existing`. Only active facts are imported; fact keys, revisions and
-evidence quotes are kept. Response:
-`{"episodes": {"received","imported","existing"}, "facts": {...}, "boundaries": {...}}`.
-Missing `sync` scope → 403 `scope_denied`. Malformed JSON or an invalid item → 400
-`invalid_input`; items processed earlier in the same request stay imported. One audit
-row with `action: "sync"` and the number of new rows is written per request (no ids).
+evidence quotes are kept. `deleted` carries tombstones from `sephira forget`
+(section 8): `kind` is `episode` or `fact`; deleting an episode also removes the
+facts that cite it as their source episode, its embeddings, commit links and pending
+proposals. A tombstone for a row that is already gone is harmless. Response:
+`{"episodes": {"received","imported","existing"}, "facts": {...}, "boundaries": {...},
+"deleted": {"received","deleted"}}` where `deleted` counts tombstones that actually
+removed a row. Missing `sync` scope → 403 `scope_denied`. Malformed JSON or an
+invalid item → 400 `invalid_input`; items processed earlier in the same request stay
+imported. One audit row with `action: "sync"` and the number of new and removed rows
+is written per request (no ids).
 
 ## 8. Audit record
 
@@ -336,8 +343,13 @@ Every tool call writes one row, whether or not it returned results:
 Refused calls are recorded with `action` `search_denied`, `read_denied` or
 `propose_denied`, the requested scope and no result ids.
 `hash` is SHA-256 over the canonical JSON of the row with `prev_hash` prepended.
-Rows are append-only; export with `sephira audit --json`. Deletion is recorded as an
-event without content.
+Rows are append-only; export with `sephira audit --json`.
+
+Deletion (`sephira forget <episode-id|fact-id>`) removes an episode — with the facts
+it sourced, its embeddings, commit links and pending proposals — or a single fact,
+and records one row with `action: "forget"`, the removed row's scope and a count;
+never the content and never the ids. A content-free tombstone in `tombstones` lets
+the next `sync` remove the same rows from a hosted account (section 7.1).
 
 ## 9. Client configuration
 
@@ -350,5 +362,5 @@ event without content.
 ## 10. Not in this version
 
 Delegation (attenuated tokens an agent may pass on) is defined later, once a client
-needs it. Hosted multi-user accounts and a public provider are not part of this
-version.
+needs it. Hosted multi-user accounts (`sephira serve -hosted`) shipped in v0.11 and
+are described in sections 5 and 7.1.

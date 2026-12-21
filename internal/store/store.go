@@ -358,6 +358,15 @@ var migrations = [][]string{
 		`CREATE INDEX IF NOT EXISTS sessions_account_idx ON sessions(account_id)`,
 		`ALTER TABLE oauth_grants ADD COLUMN user_id TEXT NOT NULL DEFAULT 'usr_local'`,
 	},
+	{ // v11: tombstones so deletions propagate through sync
+		`CREATE TABLE IF NOT EXISTS tombstones(
+			id TEXT NOT NULL,
+			kind TEXT NOT NULL CHECK (kind IN ('episode', 'fact')),
+			deleted_at TEXT NOT NULL,
+			PRIMARY KEY (id, kind)
+		)`,
+		`CREATE INDEX IF NOT EXISTS tombstones_kind_idx ON tombstones(kind, deleted_at)`,
+	},
 }
 
 func formatTS(t time.Time) string {

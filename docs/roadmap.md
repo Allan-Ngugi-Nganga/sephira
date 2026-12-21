@@ -76,7 +76,7 @@ demonstrable in under a minute.
 - "Continue with your context" demo with an off-the-shelf OIDC client (the scripted
   OIDC flow already passes against the hosted provider)
 - Bundled local embedding model — issue #82
-- Deletion (`sephira forget`) and tombstone propagation on sync — issue #83
+- ~~Deletion (`sephira forget`) and tombstone propagation on sync~~ — shipped in v0.14.0 (issue #83)
 - Hosted mode at scale: Postgres + RLS behind the same interface — issue #84
 - Good first issues (#66–#73): client setup guide, `doctor -json`, export/import
   bundle, `audit -verify`, `capture -dry-run`, `search -scope`,
