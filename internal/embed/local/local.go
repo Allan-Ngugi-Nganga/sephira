@@ -18,10 +18,10 @@ import (
 // ModelName identifies this embedder in the embeddings table.
 const ModelName = "local/potion-base-8M"
 
-//go:embed data/model.bin
+//go:embed assets/model.bin
 var modelData []byte
 
-//go:embed data/vocab.txt
+//go:embed assets/vocab.txt
 var vocabData []byte
 
 const (

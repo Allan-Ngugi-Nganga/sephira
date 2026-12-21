@@ -1,6 +1,6 @@
 # Bundled embedding model
 
-`data/model.bin` and `data/vocab.txt` are a quantised copy of
+`assets/model.bin` and `assets/vocab.txt` are a quantised copy of
 [`minishlab/potion-base-8M`](https://huggingface.co/minishlab/potion-base-8M)
 (Model2Vec static embeddings, MIT licence; vocabulary via
 `BAAI/bge-base-en-v1.5`, MIT). The 29,528 × 256 float32 matrix was quantised
