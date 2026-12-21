@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
@@ -144,5 +145,59 @@ func TestSearchCLIAuditRow(t *testing.T) {
 	}
 	if miss.QueryHash == hit.QueryHash {
 		t.Fatalf("distinct queries share a query_hash")
+	}
+}
+
+func TestSearchCLIScopeAndTime(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "search.db")
+	st, err := store.Open(ctx, path)
+	if err != nil {
+		t.Fatalf("open: %v", err)
+	}
+	workTS := time.Date(2026, 1, 15, 9, 0, 0, 0, time.UTC)
+	projTS := time.Date(2026, 6, 15, 9, 0, 0, 0, time.UTC)
+	work, err := st.AddEpisode(ctx, store.Episode{Source: "test", Role: "user", TS: workTS, Scope: "work", Text: "sharedword alpha work"})
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	proj, err := st.AddEpisode(ctx, store.Episode{Source: "test", Role: "user", TS: projTS, Scope: "projects", Text: "sharedword beta projects"})
+	if err != nil {
+		t.Fatalf("add: %v", err)
+	}
+	_ = st.Close()
+
+	var out bytes.Buffer
+	if err := runSearch(ctx, []string{"-db", path, "-scope", "work", "sharedword"}, &out); err != nil {
+		t.Fatalf("scoped search: %v", err)
+	}
+	if !strings.Contains(out.String(), work.ID) || strings.Contains(out.String(), proj.ID) {
+		t.Fatalf("scoped output = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runSearch(ctx, []string{"-db", path, "-scope", "work,projects", "-since", "2026-03-01T00:00:00Z", "sharedword"}, &out); err != nil {
+		t.Fatalf("since search: %v", err)
+	}
+	if strings.Contains(out.String(), work.ID) || !strings.Contains(out.String(), proj.ID) {
+		t.Fatalf("since output = %q", out.String())
+	}
+
+	out.Reset()
+	if err := runSearch(ctx, []string{"-db", path, "-until", "2026-02-01T00:00:00Z", "sharedword"}, &out); err != nil {
+		t.Fatalf("until search: %v", err)
+	}
+	if !strings.Contains(out.String(), work.ID) || strings.Contains(out.String(), proj.ID) {
+		t.Fatalf("until output = %q", out.String())
+	}
+
+	if err := runSearch(ctx, []string{"-db", path, "-scope", "nonsense", "sharedword"}, &out); err == nil || !strings.Contains(err.Error(), "identity, work, voice, preferences or projects") {
+		t.Fatalf("unknown scope err = %v", err)
+	}
+	if err := runSearch(ctx, []string{"-db", path, "-since", "yesterday", "sharedword"}, &out); err == nil || !strings.Contains(err.Error(), "invalid -since") {
+		t.Fatalf("bad since err = %v", err)
+	}
+	if err := runSearch(ctx, []string{"-db", path, "-since", "2026-06-01T00:00:00Z", "-until", "2026-01-01T00:00:00Z", "sharedword"}, &out); err == nil {
+		t.Fatalf("inverted range accepted")
 	}
 }

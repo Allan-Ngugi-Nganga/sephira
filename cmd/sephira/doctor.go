@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -70,14 +71,38 @@ func collectDoctorRows() []doctorRow {
 	return rows
 }
 
+// doctorJSON is one row of `sephira doctor -json`.
+type doctorJSON struct {
+	Name   string `json:"name"`
+	Path   string `json:"path"`
+	Exists bool   `json:"exists"`
+	Files  int    `json:"files"`
+	Error  string `json:"error,omitempty"`
+}
+
 // runDoctor prints where each capture source looks for history, whether that
 // path exists and how many session files it currently holds. It never opens
 // the store, so it is safe to run before the first capture.
 func runDoctor(args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
+	asJSON := fs.Bool("json", false, "output rows as JSON")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *asJSON {
+		rows := collectDoctorRows()
+		outRows := make([]doctorJSON, 0, len(rows))
+		for _, r := range rows {
+			jr := doctorJSON{Name: r.name, Path: r.path, Exists: r.exists, Files: r.files}
+			if r.err != nil {
+				jr.Error = r.err.Error()
+			}
+			outRows = append(outRows, jr)
+		}
+		enc := json.NewEncoder(out)
+		enc.SetIndent("", "  ")
+		return enc.Encode(outRows)
 	}
 	tw := tabwriter.NewWriter(out, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(tw, "SOURCE\tEXISTS\tFILES\tPATH")

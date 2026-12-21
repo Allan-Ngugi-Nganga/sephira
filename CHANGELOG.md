@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `sephira audit -verify`: walks the audit hash chain in seq order, recomputes every
+  row's hash with the append-time canonical encoding and reports `audit chain ok, N rows`
+  or the first broken seq (exit 1). New `store.VerifyAudit`.
+- `sephira search -scope s` (one of the five scopes, comma separated allowed) plus
+  `-since` / `-until` (RFC3339) passed to the store search; unknown scope lists the five
+  valid names; inverted range is an error.
+- `sephira doctor -json`: the same rows as JSON (`name`, `path`, `exists`, `files`,
+  `error?`).
+- `sephira capture -dry-run`: counts episodes per source against a throwaway database and
+  checkpoint directory — the real store and its checkpoints are never touched.
+
 ## [0.14.0] - 2026-12-21
 
 ### Added
