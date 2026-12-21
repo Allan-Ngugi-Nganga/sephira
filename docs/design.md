@@ -149,6 +149,17 @@ These must hold in every implementation, and tests exist for each:
   Node/TypeScript (heavier runtime for infrastructure; the MCP Go SDK is fine).
 - *ADR-5 OAuth 2.1 + DCR, short-lived JWT EdDSA.* Rejected: long-lived API keys
   (no revocation story, no per-agent scope).
+- *ADR-6 OpenID Connect on the same authorization server.* `openid` and `profile`
+  scopes, `id_token`, discovery, JWKS and `/userinfo` reuse the OAuth server and its
+  EdDSA key; no separate identity system. Rejected: a separate IdP (second consent
+  surface, second token store) and third-party sign-in (the payload is the user's
+  context, not someone else's identity).
+- *ADR-7 Negative context as boundaries, not facts.* Owner-authored rules live in
+  their own `boundaries` table, are never FTS-indexed and never appear as facts or
+  search hits; they are always delivered in `get_context` and `/bundle` outside the
+  token budget. The server guarantees delivery, not the model's compliance. Rejected:
+  negative facts mixed into `facts` (retrieval would return or rank them) and
+  prompt-only rules (no audit, no removal, leaked as content).
 
 ## 8. Scale assumption
 

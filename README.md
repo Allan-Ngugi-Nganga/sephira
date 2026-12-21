@@ -86,13 +86,18 @@ hermes: 0 new episodes
 | Fact integrity | keyed facts carry immutable `fact_revisions`; a stale `expected_revision` is refused with error code `conflict`; `evidence_quote` is checked on read and stale/unverifiable facts are hidden from `get_context` |
 | Commit links | `sephira link` (also run after capture) links git commits within 2 minutes before to 20 minutes after an episode; `get_episode` returns them |
 | OAuth 2.1 + HTTP transport (unreleased) | `sephira serve` exposes OAuth 2.1 (dynamic client registration, PKCE S256 consent screen, 15-minute EdDSA access tokens, rotating 30-day refresh tokens, revocation), `POST /mcp` over stateless Streamable HTTP and `GET /bundle` behind a bearer token; grants are managed with `sephira grants list` / `sephira grants revoke <id>` |
+| OpenID Connect (unreleased) | the same server is a minimal OpenID Provider: `/.well-known/openid-configuration`, `/jwks.json` (Ed25519, RFC 7638 `kid`), `openid` and `profile` scopes, `id_token` with `nonce` and optional `name`, `/userinfo` |
+| Negative context (unreleased) | owner-authored rules for what agents must never say, in their own `boundaries` table: never FTS-indexed, never returned as facts or search hits, always delivered in `get_context.boundaries` and `/bundle.boundaries`; managed with `sephira boundary add "<rule>" [-scope s]` / `list` / `remove <id>` |
 
 ## Commands
 
 ```
 sephira mcp
-sephira serve [-db path] [-addr 127.0.0.1:7837] [-issuer URL] [-key path]
+sephira serve [-db path] [-addr 127.0.0.1:7837] [-issuer URL] [-key path] [-name "Display Name"]
 sephira grants [-db path] [list | revoke <id>]
+sephira boundary add "<rule>" [-scope identity|work|voice|preferences|projects] [-db path]
+sephira boundary list [-db path]
+sephira boundary remove <id> [-db path]
 sephira doctor
 sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|all]
                [-db path] [-checkpoint-dir dir] [-scope identity|work|voice|preferences|projects]
@@ -119,6 +124,13 @@ Over HTTP the granted scopes come from the bearer token's grant, not from `SEPHI
 OAuth access token. The Ed25519 signing key is created at `<db dir>/oauth-signing.key` (0600).
 `sephira grants list` shows each grant with its scopes, label and client; `sephira grants revoke
 <id>` invalidates its access and refresh tokens on the next request.
+
+With `openid` in the grant the token endpoint also returns an `id_token` (`sub`, `aud`,
+`nonce`; `name` when `profile` is granted and `-name` was set); `GET /userinfo` returns the
+same identity. Boundaries are negative context: `sephira boundary add "Never mention my
+salary."` stores a rule that every `get_context` and `/bundle` response carries in
+`boundaries`, outside the token budget. The server guarantees the rule is delivered and
+never treated as a fact; it cannot make a model obey it.
 
 `sephira doctor` prints where each capture source looks for history, whether that path
 exists and how many session files it holds — run it first when a capture reports zero.
