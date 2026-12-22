@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Allan-Ngugi-Nganga/sephira",
+  "title": "Sephira",
+  "description": "Local-first memory for coding agents: scoped MCP access, audit chain, consent.",
+  "repository": {
+    "url": "https://github.com/Allan-Ngugi-Nganga/sephira",
+    "source": "github"
+  },
+  "websiteUrl": "https://ngugi.work/sephira/",
+  "version": "0.18.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://sephira.ngugi.work/mcp"
+    }
+  ]
+}
