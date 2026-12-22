@@ -32,8 +32,14 @@ from them; `sephira audit` shows the read on the record. Prefer video?
 ## Works with
 
 Any MCP client works: Claude Code, Claude Desktop, Cursor, Codex CLI, Gemini CLI,
-Hermes, Cline, Roo Code, Windsurf, OpenCode, Zed. History is captured from all of
-them except Claude Desktop and Zed, plus Google Antigravity.
+Hermes, Cline, Roo Code, Windsurf, OpenCode, Zed.
+
+History capture is implemented for ten tools. Real-file checks exist for Antigravity
+(28 transcripts → 1,063 episodes), Hermes (6,456 episodes), Claude Code (real message
+files from the `claude-code-log` corpus) and Gemini CLI (one real chat file from a
+fork). Codex CLI, Cursor, Cline, Roo Code, Windsurf and OpenCode are fixture-tested
+only: treat them as experimental until issue #28 confirms them on real files.
+Claude Desktop and Zed are MCP clients only (no capture).
 
 ## Try it in a minute
 
