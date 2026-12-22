@@ -5,10 +5,12 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -157,6 +159,38 @@ func NewScopedServer(st store.Data, scopes []string, actor string) *mcp.Server {
 	}
 	return newMCPServer(&Server{store: st, embedder: embed.FromEnv(), scopes: g, actor: actor})
 }
+
+// PublicToolsList returns the JSON body of a tools/list result for the four
+// Sephira tools. It is built once from the real MCP server (so the schemas
+// cannot drift from what authenticated clients see) and touches no store —
+// handlers are never invoked here. Used only for unauthenticated tool
+// discovery; every tool call still requires OAuth.
+var PublicToolsList = sync.OnceValue(func() json.RawMessage {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	srv := newMCPServer(&Server{})
+	ct, st := mcp.NewInMemoryTransports()
+	ss, err := srv.Connect(ctx, st, nil)
+	if err != nil {
+		return nil
+	}
+	defer ss.Close()
+	cl := mcp.NewClient(&mcp.Implementation{Name: "sephira-tools-list", Version: "1"}, nil)
+	cs, err := cl.Connect(ctx, ct, nil)
+	if err != nil {
+		return nil
+	}
+	defer cs.Close()
+	res, err := cs.ListTools(ctx, nil)
+	if err != nil {
+		return nil
+	}
+	b, err := json.Marshal(res)
+	if err != nil {
+		return nil
+	}
+	return b
+})
 
 func newMCPServer(s *Server) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.18.1"}, nil)
