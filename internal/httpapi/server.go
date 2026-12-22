@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	mcpsdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -27,6 +28,9 @@ type Server struct {
 	resolve       StoreResolver // nil: one store serves everyone
 	secureCookies bool
 	limit         *attemptLimiter
+
+	anonMu      sync.Mutex
+	anonWindows map[string]*anonWindow
 }
 
 type principalKey struct{}
@@ -66,7 +70,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = w.Write([]byte("{\"status\":\"ok\"}\n"))
 	})
-	mux.Handle("POST /mcp", s.requireAuth(s.mcpHandler()))
+	mux.Handle("POST /mcp", s.handleMCP(s.mcpHandler()))
 	// A browser GET on the MCP endpoint is not a valid MCP request (the spec
 	// asks for 405 when no SSE stream is offered), but humans do land here from
 	// registry listings, so say what this URL is. Trailing slash redirects first.
