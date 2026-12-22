@@ -63,6 +63,13 @@ Connect it to any MCP client — copy-paste config for each is in
 claude mcp add sephira -e SEPHIRA_DB=$PWD/sephira.db -- sephira mcp
 ```
 
+That grants all five read scopes plus `propose`. To connect it with less access,
+pass only what the client needs, for example:
+
+```sh
+claude mcp add sephira -e SEPHIRA_DB=$PWD/sephira.db -e SEPHIRA_SCOPES=work -- sephira mcp
+```
+
 Cursor (`mcp.json`):
 
 ```json
