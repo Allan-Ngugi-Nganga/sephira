@@ -7,6 +7,15 @@
     "url": "https://github.com/Allan-Ngugi-Nganga/sephira",
     "source": "github"
   },
+  "icons": [
+    {
+      "src": "https://ngugi.work/sephira/icon.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
   "websiteUrl": "https://ngugi.work/sephira/",
   "version": "0.18.0",
   "remotes": [
