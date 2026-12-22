@@ -67,6 +67,36 @@ func (s *Server) routes(mux *http.ServeMux) {
 		_, _ = w.Write([]byte("{\"status\":\"ok\"}\n"))
 	})
 	mux.Handle("POST /mcp", s.requireAuth(s.mcpHandler()))
+	// A browser GET on the MCP endpoint is not a valid MCP request (the spec
+	// asks for 405 when no SSE stream is offered), but humans do land here from
+	// registry listings, so say what this URL is. Trailing slash redirects first.
+	mux.HandleFunc("/mcp/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/mcp/" {
+			http.Redirect(w, r, "/mcp", http.StatusPermanentRedirect)
+			return
+		}
+		http.NotFound(w, r)
+	})
+	mux.HandleFunc("GET /mcp", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Allow", "POST")
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		_, _ = w.Write([]byte(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Sephira: MCP endpoint</title>
+<style>body{font:15px/1.6 system-ui,sans-serif;max-width:34rem;margin:12vh auto;padding:0 1.25rem;color:#191510;background:#faf8f4}
+h1{font-size:1.1rem;margin:0 0 .75rem}code{background:#f1ece1;padding:.1em .35em;border-radius:3px}
+a{color:#8c3b22}</style></head><body>
+<h1>This is Sephira’s MCP endpoint</h1>
+<p>It speaks the Model Context Protocol over Streamable HTTP and expects an
+authenticated <code>POST</code> from an MCP client (OAuth 2.1). Opening it in a
+browser is not a request it can answer.</p>
+<p>To use Sephira, connect a client to this URL, install the local
+first version from <a href="https://github.com/Allan-Ngugi-Nganga/sephira">GitHub</a>,
+or read about it at <a href="https://ngugi.work/sephira/">ngugi.work/sephira</a>.</p>
+<p><a href="/signup">Create an account</a> · <a href="/login">Sign in</a> · <a href="/healthz">Status</a></p>
+</body></html>
+`))
+	})
 	mux.Handle("GET /bundle", s.requireAuth(http.HandlerFunc(s.handleBundle)))
 	mux.Handle("POST /v1/import", s.requireAuth(http.HandlerFunc(s.handleImport)))
 }
