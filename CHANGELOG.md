@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.18.1] - 2026-12-22
+
+### Added
+
+- Official MCP Registry manifest (`server.json`) listing the hosted Streamable HTTP endpoint, with a 512×512 icon.
+- A browser `GET /mcp` now explains that the URL is the MCP endpoint (405, spec-compliant) and `/mcp/` redirects to `/mcp` instead of returning a bare 404.
+
 ## [0.18.0] - 2026-12-21
 
 ### Added

@@ -17,7 +17,7 @@
     }
   ],
   "websiteUrl": "https://ngugi.work/sephira/",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "remotes": [
     {
       "type": "streamable-http",
