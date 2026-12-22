@@ -37,23 +37,23 @@ them except Claude Desktop and Zed, plus Google Antigravity.
 ## Try it in a minute
 
 ```sh
-make build                                       # static binary, no CGO, -> bin/sephira
-bin/sephira capture -source all -db ./sephira.db   # import what is on this machine
+curl -fsSL https://raw.githubusercontent.com/Allan-Ngugi-Nganga/sephira/main/scripts/install.sh | sh
+sephira capture -source all -db ./sephira.db   # import what is on this machine
 ```
 
-Prebuilt binaries for Linux, macOS and Windows are on the
-[Releases](https://github.com/Allan-Ngugi-Nganga/sephira/releases) page. They are
-unsigned, so on macOS clear the quarantine flag once after downloading:
-
-```sh
-xattr -d com.apple.quarantine ./sephira
-```
+The installer puts the latest prebuilt binary in `~/.local/bin` (Linux and macOS;
+`INSTALL_DIR=/some/dir` picks another place) and clears macOS's quarantine flag.
+Windows users download `sephira-windows-amd64.exe` from
+[Releases](https://github.com/Allan-Ngugi-Nganga/sephira/releases). With a Go
+toolchain: `go install github.com/Allan-Ngugi-Nganga/sephira/cmd/sephira@latest`.
+From a clone: `make build` (static, no CGO, → `bin/sephira`).
 
 Connect it to any MCP client — copy-paste config for each is in
-[`docs/clients.md`](docs/clients.md). Claude Code:
+[`docs/clients.md`](docs/clients.md). Claude Code (swap `sephira` for
+`$PWD/bin/sephira` if you built from a clone):
 
 ```sh
-claude mcp add sephira -e SEPHIRA_DB=$PWD/sephira.db -- $PWD/bin/sephira mcp
+claude mcp add sephira -e SEPHIRA_DB=$PWD/sephira.db -- sephira mcp
 ```
 
 Cursor (`mcp.json`):
