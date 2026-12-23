@@ -1,16 +1,34 @@
 # Contributing
 
-This is a design-phase project. The most useful thing right now is a sharp problem
-report, a fixture file, or an argument about the design — code follows once the
-groundwork is settled.
+Sephira is an early project, and small contributions are useful. Bug reports, documentation fixes, anonymised fixtures, adapter checks and focused pull requests are all welcome. You do not need to understand the whole design to send your first PR.
+
+## Your first PR
+
+1. Pick an issue labelled `good first issue` or `help wanted`.
+2. Fork the repository, then clone your fork:
+   ```sh
+   git clone https://github.com/<your-user>/sephira.git
+   cd sephira
+   ```
+3. Build and check it locally. This needs Go 1.27 or newer, as declared in `go.mod`:
+   ```sh
+   make build
+   make check
+   ```
+   `make check` runs `gofmt`, `go vet` and `go test ./...`. `make lint` runs `golangci-lint` when it is installed.
+4. Create a branch, commit your change and open a PR. In the PR description, say what changed and paste the commands you ran.
+
+If an issue is unclear, ask in the issue before starting. A small, correct PR is better than a large one that is hard to review.
+
+## Non-code contributions
+
+Documentation fixes, typo corrections, example scripts, anonymised test fixtures and clear bug reports are welcome. They are reviewed the same way as code. If you find a broken setup step, open an issue or a PR with the command you tried.
 
 ## Ground rules
 
-- Read [`docs/problem.md`](docs/problem.md) and [`docs/design.md`](docs/design.md)
-  first. If a change contradicts an invariant, say so in the issue.
+- Read [`docs/problem.md`](docs/problem.md) and [`docs/design.md`](docs/design.md) before changing behaviour. If a change contradicts an invariant, say so in the issue.
 - Never commit real conversation data. Fixtures must be anonymised and small.
-- Never commit secrets. `.gitignore` covers the obvious cases; a test will check
-  redaction once capture code exists.
+- Never commit secrets. `.gitignore` covers the obvious cases; tests check redaction.
 - One logical change per pull request.
 
 ## Commit messages
