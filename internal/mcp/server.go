@@ -194,21 +194,33 @@ var PublicToolsList = sync.OnceValue(func() json.RawMessage {
 
 func newMCPServer(s *Server) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.18.1"}, nil)
+	annotations := func(readOnly, destructive, idempotent, openWorld bool) *mcp.ToolAnnotations {
+		return &mcp.ToolAnnotations{
+			ReadOnlyHint:    readOnly,
+			DestructiveHint: &destructive,
+			IdempotentHint:  idempotent,
+			OpenWorldHint:   &openWorld,
+		}
+	}
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "search_memory",
 		Description: toolDescription,
+		Annotations: annotations(true, false, true, false),
 	}, s.handleSearch)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "get_context",
 		Description: "Return active facts for a scope within a token budget.",
+		Annotations: annotations(true, false, true, false),
 	}, s.handleGetContext)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "remember",
 		Description: "Propose a fact from a source episode for the user to review.",
+		Annotations: annotations(false, false, false, false),
 	}, s.handleRemember)
 	mcp.AddTool(srv, &mcp.Tool{
 		Name:        "get_episode",
 		Description: "Return the full record for one episode by id.",
+		Annotations: annotations(true, false, true, false),
 	}, s.handleGetEpisode)
 	return srv
 }
