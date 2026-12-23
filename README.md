@@ -255,6 +255,10 @@ starting points are labelled `good first issue` — capture adapters, client gui
 small CLI features. Questions, ideas and "it broke" reports: open an issue or a
 Discussion.
 
+Contributing with a coding agent? Point it at `AGENTS.md`, `docs/capture-matrix.md`
+and the issue you picked. It has the build and test commands, the invariants and the
+adapter contract.
+
 ## Licence
 
 Apache-2.0. See [`LICENSE`](LICENSE).
