@@ -24,6 +24,10 @@ If an issue is unclear, ask in the issue before starting. A small, correct PR is
 
 Documentation fixes, typo corrections, example scripts, anonymised test fixtures and clear bug reports are welcome. They are reviewed the same way as code. If you find a broken setup step, open an issue or a PR with the command you tried.
 
+## Contribute with your AI agent
+
+You can ask Claude Code, Cursor, Codex or any coding agent to work on an issue. Point it at `AGENTS.md`, `docs/capture-matrix.md` and the issue itself. Those files carry the build commands, the invariants and the adapter contract. Review what the agent produces before opening the PR, and run `make check` yourself.
+
 ## Ground rules
 
 - Read [`docs/problem.md`](docs/problem.md) and [`docs/design.md`](docs/design.md) before changing behaviour. If a change contradicts an invariant, say so in the issue.
