@@ -7,6 +7,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![mcptry](https://mcptry.com/badge/io.github.Allan-Ngugi-Nganga/sephira)](https://mcptry.com/servers/io.github.Allan-Ngugi-Nganga/sephira)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/allan-ngugi-nganga/sephira)
+[![Sephira — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-allan-ngugi-nganga-sephira?utm_source=badge)
 
 **Memory that belongs to you, not to whichever AI app you are in.**
 
