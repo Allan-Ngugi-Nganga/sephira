@@ -20,6 +20,9 @@ import (
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
+// Version is the current Sephira release version.
+const Version = "0.18.1"
+
 const (
 	toolDescription = "Search the user's AI conversation history for matching episodes."
 	snippetMaxRunes = 500
@@ -193,7 +196,7 @@ var PublicToolsList = sync.OnceValue(func() json.RawMessage {
 })
 
 func newMCPServer(s *Server) *mcp.Server {
-	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: "0.18.1"}, nil)
+	srv := mcp.NewServer(&mcp.Implementation{Name: "sephira", Version: Version}, nil)
 	annotations := func(readOnly, destructive, idempotent, openWorld bool) *mcp.ToolAnnotations {
 		return &mcp.ToolAnnotations{
 			ReadOnlyHint:    readOnly,

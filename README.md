@@ -170,6 +170,7 @@ sephira review [-db path] [accept <id> | reject <id>]
 sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query>
 sephira index [-db path] [-batch n]
 sephira link [-db path] [-since RFC3339]
+sephira version [-json]
 ```
 
 Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkpoints in
