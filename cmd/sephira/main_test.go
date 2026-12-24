@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/Allan-Ngugi-Nganga/sephira/internal/mcp"
 	"github.com/Allan-Ngugi-Nganga/sephira/internal/store"
 )
 
@@ -119,5 +121,35 @@ func TestAuditCLIJSON(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), `"actor": "stdio"`) || !strings.Contains(out.String(), `"result_ids": []`) {
 		t.Fatalf("audit json: %s", out.String())
+	}
+}
+
+func TestVersionCLI(t *testing.T) {
+	var out bytes.Buffer
+	if err := runVersion(nil, &out); err != nil {
+		t.Fatalf("version: %v", err)
+	}
+	want := "sephira v" + mcp.Version + "\n"
+	if out.String() != want {
+		t.Fatalf("version output = %q, want %q", out.String(), want)
+	}
+
+	out.Reset()
+	if err := runVersion([]string{"-json"}, &out); err != nil {
+		t.Fatalf("version -json: %v", err)
+	}
+	var got struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &got); err != nil {
+		t.Fatalf("unmarshal version json %q: %v", out.String(), err)
+	}
+	if got.Version != mcp.Version {
+		t.Fatalf("json version = %q, want %q", got.Version, mcp.Version)
+	}
+
+	out.Reset()
+	if err := runVersion([]string{"extra"}, &out); err == nil {
+		t.Fatal("expected error for unexpected positional argument, got nil")
 	}
 }

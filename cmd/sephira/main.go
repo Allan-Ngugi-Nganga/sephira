@@ -31,7 +31,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] [-hosted [-store sqlite|postgres]] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira forget <episode-id|fact-id> [-db path] | sephira export -out bundle.json [-db path] | sephira import -in bundle.json [-db path] | sephira doctor [-json] | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] [-dry-run] | sephira audit [-json] [-verify] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339]")
+	fmt.Fprintln(os.Stderr, "usage: sephira mcp | sephira serve [-addr 127.0.0.1:7837] [-issuer URL] [-db path] [-hosted [-store sqlite|postgres]] | sephira grants [-db path] [list | revoke <id>] | sephira boundary add RULE [-scope s] | list | remove <id> | sephira account add <email> [-name NAME] | list | sephira sync -server URL [-token-file path] | sephira forget <episode-id|fact-id> [-db path] | sephira export -out bundle.json [-db path] | sephira import -in bundle.json [-db path] | sephira doctor [-json] | sephira capture [-source claude-code|codex|cursor|gemini|hermes|cline|roo|windsurf|opencode|antigravity|all] [-scope identity|work|voice|preferences|projects] [-db path] [-checkpoint-dir dir] [-dry-run] | sephira audit [-json] [-verify] [-db path] | sephira review [-db path] [accept <id> | reject <id>] | sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until RFC3339] <query> | sephira index [-db path] [-batch n] | sephira link [-db path] [-since RFC3339] | sephira version [-json]")
 }
 
 func main() {
@@ -74,6 +74,8 @@ func main() {
 		err = runLink(ctx, os.Args[2:], os.Stdout)
 	case "doctor":
 		err = runDoctor(os.Args[2:], os.Stdout)
+	case "version":
+		err = runVersion(os.Args[2:], os.Stdout)
 	default:
 		usage()
 		os.Exit(2)
@@ -540,4 +542,23 @@ func runAudit(ctx context.Context, args []string, out io.Writer) error {
 		fmt.Fprintf(out, "%d\t%s\t%s\t%s\t%s\t%d\n", r.Seq, r.TS, r.Actor, r.Action, r.Scope, r.ResultCount)
 	}
 	return nil
+}
+
+func runVersion(args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("version", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	asJSON := fs.Bool("json", false, "output version as JSON")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected arguments: %s", strings.Join(fs.Args(), " "))
+	}
+	if *asJSON {
+		return json.NewEncoder(out).Encode(struct {
+			Version string `json:"version"`
+		}{Version: mcp.Version})
+	}
+	_, err := fmt.Fprintf(out, "sephira v%s\n", mcp.Version)
+	return err
 }
