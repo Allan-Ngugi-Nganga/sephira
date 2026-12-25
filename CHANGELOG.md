@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `sephira completion <bash|zsh|fish>` prints a completion script for the subcommands and the flags of `capture`, `search` and `audit`.
+
 ## [0.18.1] - 2026-12-22
 
 ### Added
