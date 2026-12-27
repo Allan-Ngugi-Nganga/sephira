@@ -171,7 +171,12 @@ sephira search [-db path] [-limit n] [-json] [-scope s] [-since RFC3339] [-until
 sephira index [-db path] [-batch n]
 sephira link [-db path] [-since RFC3339]
 sephira version [-json]
+sephira completion <bash|zsh|fish>
 ```
+
+Shell completion: add `source <(sephira completion bash)` to `~/.bashrc`, or
+`source <(sephira completion zsh)` to `~/.zshrc` after `compinit`. For fish, run
+`sephira completion fish > ~/.config/fish/completions/sephira.fish`.
 
 Defaults: database `~/.local/share/sephira/sephira.db` (or `SEPHIRA_DB`), checkpoints in
 `<db path>.checkpoints/` (one set per database; override with `-checkpoint-dir`). Adapter paths can be overridden with `SEPHIRA_CLAUDE_DIR`,
