@@ -4,6 +4,12 @@
 
 _Traducido del README en inglés; si hay diferencias, la versión en inglés manda._
 
+**Memoria que te pertenece a ti, no a la aplicación de IA en la que estés.**
+
+![Sephira en 32 segundos: captura el historial de Antigravity, un chat nuevo de Claude responde con search_memory y la lectura aparece en sephira audit](../../docs/demo.gif)
+
+_32 segundos, sin sonido. `sephira capture -source antigravity` importa 1,077 episodios de las transcripciones de Google Antigravity; un chat nuevo de Claude llama a `search_memory` y responde a partir de ellos; `sephira audit` muestra la lectura registrada. ¿Prefieres vídeo? [`docs/demo.mp4`](../../docs/demo.mp4)._
+
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a)
 
 
@@ -14,19 +20,11 @@ _Traducido del README en inglés; si hay diferencias, la versión en inglés man
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/allan-ngugi-nganga/sephira)
 [![Sephira — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-allan-ngugi-nganga-sephira?utm_source=badge)
 
-**Memoria que te pertenece a ti, no a la aplicación de IA en la que estés.**
-
 Cada agente de programación empieza sin conocerte. Vuelves a explicar tu stack, tus decisiones, el encargo que le diste esta mañana a otro agente, y lo que aprende cada uno se queda encerrado dentro de él. sephira captura las conversaciones que Claude Code, Cursor, Codex, Hermes y otros ya escriben en disco, las guarda en un único almacén local y entrega a cualquier cliente MCP una parte filtrada por ámbitos, con un registro de auditoría y una forma de revocarla.
 
 Estado: **v0.18.1.** Captura, búsqueda, hechos, consentimiento (OAuth 2.1 + OIDC), contexto negativo, cuentas alojadas, sincronización y olvido funcionan de extremo a extremo.
 
 **Web:** <https://ngugi.work/sephira/> · **Proveedor alojado:** <https://sephira.ngugi.work> Consulta [Lo que funciona hoy](#lo-que-funciona-hoy) para ver qué es real y qué sigue siendo solo de pruebas con fixtures.
-
-## Demo
-
-![Sephira en 32 segundos: captura el historial de Antigravity, un chat nuevo de Claude responde con search_memory y la lectura aparece en sephira audit](../../docs/demo.gif)
-
-_32 segundos, sin sonido. `sephira capture -source antigravity` importa 1,077 episodios de las transcripciones de Google Antigravity; un chat nuevo de Claude llama a `search_memory` y responde a partir de ellos; `sephira audit` muestra la lectura registrada. ¿Prefieres vídeo? [`docs/demo.mp4`](../../docs/demo.mp4)._
 
 ## Funciona con
 

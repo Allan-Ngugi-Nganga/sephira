@@ -2,6 +2,15 @@
 
 **English** · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [Español](docs/i18n/README.es.md)
 
+**Memory that belongs to you, not to whichever AI app you are in.**
+
+![Sephira in 32 seconds: capture Antigravity's history, a fresh Claude chat answers from it with search_memory, and the read shows up in sephira audit](docs/demo.gif)
+
+_32 seconds, silent. `sephira capture -source antigravity` imports 1,077 episodes from
+Google Antigravity's transcripts; a new Claude chat calls `search_memory` and answers
+from them; `sephira audit` shows the read on the record. Prefer video?
+[`docs/demo.mp4`](docs/demo.mp4)._
+
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a)
 
 
@@ -11,8 +20,6 @@
 [![mcptry](https://mcptry.com/badge/io.github.Allan-Ngugi-Nganga/sephira)](https://mcptry.com/servers/io.github.Allan-Ngugi-Nganga/sephira)
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/allan-ngugi-nganga/sephira)
 [![Sephira — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-allan-ngugi-nganga-sephira?utm_source=badge)
-
-**Memory that belongs to you, not to whichever AI app you are in.**
 
 Every coding agent starts by not knowing you. You re-explain your stack, your
 decisions, the brief you gave the other agent this morning, and what each one
@@ -26,15 +33,6 @@ context, hosted accounts, sync and forgetting run end to end.
 
 **Website:** <https://ngugi.work/sephira/> · **Hosted provider:** <https://sephira.ngugi.work> See
 [What works today](#what-works-today) for what is real and what is still fixture-only.
-
-## Demo
-
-![Sephira in 32 seconds: capture Antigravity's history, a fresh Claude chat answers from it with search_memory, and the read shows up in sephira audit](docs/demo.gif)
-
-_32 seconds, silent. `sephira capture -source antigravity` imports 1,077 episodes from
-Google Antigravity's transcripts; a new Claude chat calls `search_memory` and answers
-from them; `sephira audit` shows the read on the record. Prefer video?
-[`docs/demo.mp4`](docs/demo.mp4)._
 
 ## Works with
 
