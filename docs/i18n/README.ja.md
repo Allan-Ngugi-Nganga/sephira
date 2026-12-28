@@ -4,6 +4,12 @@
 
 _英語版 README からの翻訳です。内容に差異がある場合は英語版が優先されます。_
 
+**使っている AI アプリにではなく、あなた自身に属するメモリ。**
+
+![Sephira の 32 秒デモ：Antigravity の履歴を取り込み、新しい Claude チャットが search_memory で答える。その読み取りは sephira audit に記録される](../../docs/demo.gif)
+
+_32 秒、無音。`sephira capture -source antigravity` が Google Antigravity の会話ログから 1,077 個のエピソードを取り込み、新しい Claude チャットが `search_memory` を呼んで答えます。`sephira audit` にはその読み取りが残ります。動画なら [`docs/demo.mp4`](../../docs/demo.mp4)。_
+
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a)
 
 
@@ -14,19 +20,11 @@ _英語版 README からの翻訳です。内容に差異がある場合は英�
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/allan-ngugi-nganga/sephira)
 [![Sephira — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-allan-ngugi-nganga-sephira?utm_source=badge)
 
-**使っている AI アプリにではなく、あなた自身に属するメモリ。**
-
 コーディングエージェントは、最初はあなたのことを何も知りません。あなたは技術スタック、過去の決定、今朝別のエージェントに渡した依頼を何度も説明し直すことになり、それぞれのエージェントが学んだことはその中に閉じ込められたままになります。sephira は、Claude Code、Cursor、Codex、Hermes などがすでにディスクへ書き出している会話を取得し、ひとつのローカルストアに保存します。そして、任意の MCP クライアントにスコープで絞り込んだ内容を渡します。監査ログと取り消しの手段も一緒に提供します。
 
 ステータス：**v0.18.1。** 取得、検索、ファクト、同意（OAuth 2.1 + OIDC）、ネガティブコンテキスト、ホスト型アカウント、同期、削除はすべてエンドツーエンドで動作します。
 
 **ウェブサイト：** <https://ngugi.work/sephira/> · **ホスト型プロバイダー：** <https://sephira.ngugi.work> 実際に動いているものと、まだフィクスチャだけでテストしているものは、[現在できること](#現在できること) を参照してください。
-
-## デモ
-
-![Sephira の 32 秒デモ：Antigravity の履歴を取り込み、新しい Claude チャットが search_memory で答える。その読み取りは sephira audit に記録される](../../docs/demo.gif)
-
-_32 秒、無音。`sephira capture -source antigravity` が Google Antigravity の会話ログから 1,077 個のエピソードを取り込み、新しい Claude チャットが `search_memory` を呼んで答えます。`sephira audit` にはその読み取りが残ります。動画なら [`docs/demo.mp4`](../../docs/demo.mp4)。_
 
 ## 対応クライアント
 

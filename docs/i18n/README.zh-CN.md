@@ -4,6 +4,12 @@
 
 _译自英文 README；如有差异，以英文版为准。_
 
+**属于你、而不是属于你当前使用的任何 AI 应用的记忆。**
+
+![Sephira 32 秒演示：捕获 Antigravity 的历史记录，全新的 Claude 聊天借助 search_memory 回答，读取记录会显示在 sephira audit 中](../../docs/demo.gif)
+
+_32 秒，无声音。`sephira capture -source antigravity` 从 Google Antigravity 的对话记录中导入 1,077 个 episode；一个新的 Claude 聊天调用 `search_memory` 并据此回答；`sephira audit` 显示这次读取已被记录。想看视频？[`docs/demo.mp4`](../../docs/demo.mp4)。_
+
 [![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a/badge.svg)](https://www.tensorblock.co/mcp/servers/github-allan-ngugi-nganga-sephira-1a7e2a1a)
 
 
@@ -14,19 +20,11 @@ _译自英文 README；如有差异，以英文版为准。_
 [![Listed on mcpservers.org](https://mcpservers.org/badge.svg)](https://mcpservers.org/servers/allan-ngugi-nganga/sephira)
 [![Sephira — listed on Serverdex](https://serverdex.io/brand/badge.svg)](https://serverdex.io/server/io-github-allan-ngugi-nganga-sephira?utm_source=badge)
 
-**属于你、而不是属于你当前使用的任何 AI 应用的记忆。**
-
 每个编码 agent 一开始都不认识你。你不得不重新解释你的技术栈、你做过的决定、今早给另一个 agent 的说明，而每个 agent 学到的东西又被锁在它自己里面。sephira 会捕获 Claude Code、Cursor、Codex、Hermes 以及其他工具已经写入磁盘的对话，把它们保存到一个本地存储中，并向任何 MCP 客户端提供按权限范围筛选后的片段，同时附带审计记录和撤销机制。
 
 状态：**v0.18.1。** 捕获、搜索、事实、授权（OAuth 2.1 + OIDC）、负面上下文、托管账户、同步和遗忘都已端到端可用。
 
 **网站：** <https://ngugi.work/sephira/> · **托管服务：** <https://sephira.ngugi.work> 查看[目前可用的功能](#目前可用的功能)，了解哪些已经真实可用，哪些仍只通过 fixture 测试。
-
-## 演示
-
-![Sephira 32 秒演示：捕获 Antigravity 的历史记录，全新的 Claude 聊天借助 search_memory 回答，读取记录会显示在 sephira audit 中](../../docs/demo.gif)
-
-_32 秒，无声音。`sephira capture -source antigravity` 从 Google Antigravity 的对话记录中导入 1,077 个 episode；一个新的 Claude 聊天调用 `search_memory` 并据此回答；`sephira audit` 显示这次读取已被记录。想看视频？[`docs/demo.mp4`](../../docs/demo.mp4)。_
 
 ## 兼容的客户端
 
