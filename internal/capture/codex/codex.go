@@ -1,5 +1,6 @@
 // Package codex captures conversations stored by the Codex CLI as JSONL
-// rollout files under ~/.codex/sessions (override with SEPHIRA_CODEX_DIR).
+// rollout files under $CODEX_HOME/sessions (default ~/.codex; SEPHIRA_CODEX_DIR
+// remains a fallback override).
 package codex
 
 import (
@@ -29,10 +30,13 @@ const (
 
 var uuidSuffix = regexp.MustCompile(`([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
 
-// DefaultDir returns the Codex home directory: SEPHIRA_CODEX_DIR if set,
-// otherwise ~/.codex.
+// DefaultDir returns the Codex home directory: CODEX_HOME if set (or the
+// legacy SEPHIRA_CODEX_DIR override), otherwise ~/.codex.
 func DefaultDir() (string, error) {
 	if p := os.Getenv("SEPHIRA_CODEX_DIR"); p != "" {
+		return p, nil
+	}
+	if p := os.Getenv("CODEX_HOME"); p != "" {
 		return p, nil
 	}
 	home, err := os.UserHomeDir()
@@ -127,14 +131,27 @@ func ReadFrom(file string, offset int64) ([]store.Episode, int64, error) {
 	if offset < 0 {
 		offset = 0
 	}
-	if _, err := f.Seek(offset, io.SeekStart); err != nil {
-		return nil, offset, fmt.Errorf("seek session: %w", err)
-	}
-
 	base := strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 	fallbackID := sessionIDFromFile(base)
 	fallbackTS := fileDate(file)
 	state := &sessionState{Base: base}
+	// Replay only the session metadata already consumed so incremental reads
+	// still know the session's cwd and id. The prefix is not emitted again.
+	if offset > 0 {
+		prefix := bufio.NewReader(io.NewSectionReader(f, 0, offset))
+		for {
+			line, readErr := prefix.ReadBytes('\n')
+			if len(line) > 0 && line[len(line)-1] == '\n' {
+				parseLine(line, fallbackID, fallbackTS, state)
+			}
+			if readErr != nil {
+				break
+			}
+		}
+	}
+	if _, err := f.Seek(offset, io.SeekStart); err != nil {
+		return nil, offset, fmt.Errorf("seek session: %w", err)
+	}
 	r := bufio.NewReader(f)
 	var eps []store.Episode
 	consumed := offset

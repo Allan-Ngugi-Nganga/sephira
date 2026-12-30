@@ -15,7 +15,7 @@ before the adapter is written.
 | --- | --- | --- | --- | --- |
 | Claude Code | `~/.claude/projects/<project>/<session>.jsonl` | JSONL, one message per line, includes tool calls, cwd, session id | 1 | verified |
 | Hermes | local data dir on the host (sessions + memory files) | JSON / markdown | 1 | verified on this machine |
-| Codex CLI | `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (default `~/.codex`) | JSONL | 1 | fixture verified (synthetic) |
+| Codex CLI | `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` (default `~/.codex`) | JSONL | 1 | fixture verified (synthetic); CODEX_HOME and incremental cwd covered by tests |
 | Cursor | `~/Library/Application Support/Cursor/User/globalStorage/state.vscdb` and `workspaceStorage/<hash>/state.vscdb` | SQLite; chat blobs as JSON in keys; schema shifts between versions | 1 | fixture verified (synthetic) - schema needs real-file check |
 | Gemini CLI | `~/.gemini/tmp/<project_hash>/chats/` | JSON, project-scoped | 2 | verified on a real chat file (incl. fork model-named message types) |
 | Cline | VS Code globalStorage `saoudrizwan.claude-dev/tasks/<taskId>/` | JSON (`api_conversation_history.json`, `ui_messages.json`) | 2 | fixture verified (synthetic) |

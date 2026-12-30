@@ -1,6 +1,7 @@
 package codex
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -122,5 +123,79 @@ func TestCheckpointIdempotent(t *testing.T) {
 	}
 	if len(third) != 0 {
 		t.Fatalf("third Import got %d episodes, want 0", len(third))
+	}
+}
+
+func TestDefaultDirUsesCodexHome(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("SEPHIRA_CODEX_DIR", "")
+	codexHome := filepath.Join(t.TempDir(), "custom-codex")
+	t.Setenv("CODEX_HOME", codexHome)
+	day := filepath.Join(codexHome, "sessions", "2025", "06", "12")
+	if err := os.MkdirAll(day, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join("testdata", fixtureRel))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(day, filepath.Base(fixtureRel)), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got, exists, err := Detect()
+	if err != nil || !exists || got != codexHome {
+		t.Fatalf("Detect with CODEX_HOME = %q exists=%v err=%v, want %q", got, exists, err, codexHome)
+	}
+	files, err := Discover(time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 1 || filepath.Dir(files[0]) != day {
+		t.Fatalf("Discover with CODEX_HOME = %v", files)
+	}
+	t.Setenv("CODEX_HOME", "")
+	if got, err := DefaultDir(); err != nil || got != filepath.Join(home, ".codex") {
+		t.Fatalf("fallback DefaultDir = %q err=%v, want ~/.codex", got, err)
+	}
+}
+
+func TestIncrementalImportKeepsSessionCwd(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "rollout-2025-06-12T10-15-30-11111111-2222-3333-4444-555555555555.jsonl")
+	meta := `{"timestamp":"2025-06-12T10:15:30.000Z","type":"session_meta","payload":{"id":"11111111-2222-3333-4444-555555555555","timestamp":"2025-06-12T10:15:30.000Z","cwd":"/home/dev/demo"}}` + "\n"
+	firstLine := `{"timestamp":"2025-06-12T10:15:31.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"first"}]}}` + "\n"
+	if err := os.WriteFile(file, []byte(meta+firstLine), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cp, err := OpenCheckpoint(filepath.Join(t.TempDir(), "codex.checkpoint.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := cp.Import(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(first) != 1 || first[0].Project != "/home/dev/demo" {
+		t.Fatalf("first import = %+v", first)
+	}
+	f, err := os.OpenFile(file, os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(`{"timestamp":"2025-06-12T10:15:32.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"second"}]}}` + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	second, err := cp.Import(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(second) != 1 {
+		t.Fatalf("second import got %d episodes, want 1", len(second))
+	}
+	if second[0].Project != "/home/dev/demo" {
+		t.Fatalf("second import dropped cwd: project=%q, episode=%+v", second[0].Project, second[0])
 	}
 }
