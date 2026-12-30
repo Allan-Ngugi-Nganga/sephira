@@ -369,3 +369,26 @@ func TestBundleEmptyScopeNote(t *testing.T) {
 		t.Fatalf("empty arrays must be [] not null: %+v", b)
 	}
 }
+
+func TestRevokedAccessTokenRejectedOnScopedMCPTool(t *testing.T) {
+	e := newTestEnv(t)
+	_, _ = e.seedScoped(t)
+	access, _, _ := e.mint("read:work", "Cursor")
+
+	call := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"search_memory","arguments":{"query":"shared"}}}`
+	if code, body := e.rpc(access, call); code != http.StatusOK {
+		t.Fatalf("tool before revoke: %d %s", code, body)
+	}
+	resp, err := http.PostForm(e.ts.URL+"/oauth/revoke", url.Values{"token": {access}})
+	if err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("revoke status = %d", resp.StatusCode)
+	}
+	code, body := e.rpc(access, call)
+	if code != http.StatusUnauthorized {
+		t.Fatalf("revoked token MCP tool status = %d, want 401; body=%s", code, body)
+	}
+}
