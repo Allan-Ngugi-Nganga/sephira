@@ -20,7 +20,7 @@ before the adapter is written.
 | Gemini CLI | `~/.gemini/tmp/<project_hash>/chats/` | JSON, project-scoped | 2 | verified on a real chat file (incl. fork model-named message types) |
 | Cline | VS Code globalStorage `saoudrizwan.claude-dev/tasks/<taskId>/` | JSON (`api_conversation_history.json`, `ui_messages.json`) | 2 | fixture verified (synthetic) |
 | Roo Code | VS Code globalStorage `rooveterinaryinc.roo-cline/tasks/<taskId>/` | same layout as Cline | 2 | fixture verified (synthetic) |
-| OpenCode | `~/.local/share/opencode/opencode.db` (SQLite since v1.2; older JSON) | SQLite | 2 | fixture verified (synthetic) - schema needs real-file check |
+| OpenCode | `~/.local/share/opencode/opencode.db` (SQLite since v1.2; older JSON) | SQLite | 2 | verified on a real database (Windows, OpenCode 1.15.7: 1 session → 13 episodes; search hit) |
 | Windsurf | `workspaceStorage/<hash>/state.vscdb` | SQLite, like Cursor | 3 | fixture verified (synthetic) - schema needs real-file check |
 | Antigravity | `~/.gemini/antigravity/` (desktop app 2.x), `antigravity-ide/`, `antigravity-cli/` (agy) | SQLite `conversation_summaries.db` (workspace, title) + JSONL `brain/<id>/.system_generated/logs/transcript_full.jsonl` (steps: USER_INPUT, PLANNER_RESPONSE, ...) | 2 | verified on real files (macOS, IDE 2.8.0: 28 transcripts → 1,063 episodes) |
 | Zed | `~/Library/Application Support/Zed/threads/` | LMDB binary | 3 | needs fixture |

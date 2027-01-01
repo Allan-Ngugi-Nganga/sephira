@@ -111,6 +111,42 @@ func TestReadSyntheticDB(t *testing.T) {
 	}
 }
 
+func TestReadOpenCodeSQLite(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "opencode.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		`CREATE TABLE session(id TEXT PRIMARY KEY, directory TEXT)`,
+		`CREATE TABLE message(id TEXT PRIMARY KEY, session_id TEXT, time_created INTEGER, data TEXT)`,
+		`CREATE TABLE part(id TEXT PRIMARY KEY, message_id TEXT, session_id TEXT, time_created INTEGER, data TEXT)`,
+		`INSERT INTO session VALUES ('s1', '/example/project')`,
+		`INSERT INTO message VALUES ('m1', 's1', 1767323045000, '{"role":"user"}'), ('m2', 's1', 1767323046000, '{"role":"assistant"}'), ('m3', 's1', 1767323047000, '{"role":"system"}')`,
+		`INSERT INTO part VALUES ('p1','m1','s1',1,'{"type":"text","text":"Hello"}'), ('p2','m1','s1',2,'{"type":"text","text":"there"}'), ('p3','m2','s1',3,'{"type":"reasoning","text":"private reasoning"}'), ('p4','m2','s1',4,'{"type":"text","text":"Welcome"}'), ('p5','m2','s1',5,'{"type":"text","text":"generated","synthetic":true}'), ('p6','m3','s1',6,'{"type":"text","text":"system"}')`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	eps, err := Read(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(eps) != 2 {
+		t.Fatalf("got %d episodes, want 2", len(eps))
+	}
+	if eps[0].Role != "user" || eps[0].Text != "Hello\nthere" || eps[0].ConversationID != "s1" || eps[0].Project != "/example/project" || !eps[0].TS.Equal(time.UnixMilli(1767323045000)) {
+		t.Errorf("unexpected user episode: %+v", eps[0])
+	}
+	if eps[1].Role != "assistant" || eps[1].Text != "Welcome" {
+		t.Errorf("unexpected assistant episode: %+v", eps[1])
+	}
+}
+
 func TestCheckpointIdempotent(t *testing.T) {
 	dir := t.TempDir()
 	dbPath := filepath.Join(dir, "opencode.db")

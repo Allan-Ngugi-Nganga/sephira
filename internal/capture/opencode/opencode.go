@@ -111,7 +111,11 @@ func openReadOnly(file string) (*sql.DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("abs db path: %w", err)
 	}
-	u := url.URL{Scheme: "file", Path: filepath.ToSlash(abs)}
+	uriPath := filepath.ToSlash(abs)
+	if filepath.VolumeName(abs) != "" && !strings.HasPrefix(uriPath, "/") {
+		uriPath = "/" + uriPath
+	}
+	u := url.URL{Scheme: "file", Path: uriPath}
 	dsn := u.String() + "?mode=ro"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
@@ -199,6 +203,13 @@ func Read(file string) ([]store.Episode, error) {
 	sort.Strings(tables)
 
 	var eps []store.Episode
+	// OpenCode's SQLite store keeps the role on message.data and the actual
+	// text in part.data, linked by message_id.
+	modern, err := readOpenCodeSQLite(db)
+	if err != nil {
+		return nil, err
+	}
+	eps = append(eps, modern...)
 	for _, table := range tables {
 		cols, err := readColumns(db, table)
 		if err != nil {
@@ -219,6 +230,69 @@ func Read(file string) ([]store.Episode, error) {
 		}
 		return eps[i].Text < eps[j].Text
 	})
+	return eps, nil
+}
+
+// readOpenCodeSQLite reads the message/part schema used by OpenCode v1.2+.
+// Older schemas are left to the column-based reader below.
+func readOpenCodeSQLite(db *sql.DB) ([]store.Episode, error) {
+	for table, required := range map[string][]string{
+		"message": {"id", "session_id", "time_created", "data"},
+		"part":    {"id", "message_id", "time_created", "data"},
+		"session": {"id", "directory"},
+	} {
+		cols, err := readColumns(db, table)
+		if err != nil {
+			return nil, fmt.Errorf("read %s columns: %w", table, err)
+		}
+		for _, name := range required {
+			if _, ok := cols[name]; !ok {
+				return nil, nil
+			}
+		}
+	}
+	rows, err := db.Query(`SELECT m.id, m.session_id, m.time_created, m.data, p.data, COALESCE(s.directory, '')
+		FROM message m JOIN part p ON p.message_id = m.id
+		LEFT JOIN session s ON s.id = m.session_id
+		ORDER BY m.time_created, m.id, p.time_created, p.id`)
+	if err != nil {
+		return nil, fmt.Errorf("read OpenCode messages: %w", err)
+	}
+	defer rows.Close()
+	var eps []store.Episode
+	var previousID string
+	for rows.Next() {
+		var id, session, messageJSON, partJSON, project string
+		var timestamp int64
+		if err := rows.Scan(&id, &session, &timestamp, &messageJSON, &partJSON, &project); err != nil {
+			return nil, fmt.Errorf("read OpenCode row: %w", err)
+		}
+		var message struct {
+			Role string `json:"role"`
+		}
+		var part struct {
+			Type      string `json:"type"`
+			Text      string `json:"text"`
+			Synthetic bool   `json:"synthetic"`
+			Ignored   bool   `json:"ignored"`
+		}
+		if json.Unmarshal([]byte(messageJSON), &message) != nil || json.Unmarshal([]byte(partJSON), &part) != nil {
+			continue
+		}
+		role, ok := normalizeRole(message.Role)
+		if !ok || part.Type != "text" || part.Synthetic || part.Ignored || strings.TrimSpace(part.Text) == "" {
+			continue
+		}
+		if len(eps) > 0 && id == previousID {
+			eps[len(eps)-1].Text += "\n" + part.Text
+			continue
+		}
+		eps = append(eps, store.Episode{Source: Source, ConversationID: session, Project: project, Role: role, Text: part.Text, TS: time.UnixMilli(timestamp).UTC()})
+		previousID = id
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read OpenCode rows: %w", err)
+	}
 	return eps, nil
 }
 
