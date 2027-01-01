@@ -41,9 +41,10 @@ Hermes, Cline, Roo Code, Windsurf, OpenCode, Zed.
 
 History capture is implemented for ten tools. Real-file checks exist for Antigravity
 (28 transcripts → 1,063 episodes), Hermes (6,456 episodes), Claude Code (real message
-files from the `claude-code-log` corpus) and Gemini CLI (one real chat file from a
-fork). Codex CLI, Cursor, Cline, Roo Code, Windsurf and OpenCode are fixture-tested
-only: treat them as experimental until issue #28 confirms them on real files.
+files from the `claude-code-log` corpus), Gemini CLI (one real chat file from a
+fork) and OpenCode (Windows, 1.15.7: 13 episodes). Codex CLI, Cursor, Cline,
+Roo Code and Windsurf are fixture-tested only: treat them as experimental until
+issue #28 confirms them on real files.
 Claude Desktop and Zed are MCP clients only (no capture).
 
 ## Try it in a minute
@@ -135,7 +136,8 @@ Most memory tools for agents answer "what did we talk about?". Sephira also answ
 | Hermes adapter | verified on real data: 6,456 episodes from `state.db` |
 | Claude Code adapter | verified on real message files from the `claude-code-log` corpus |
 | Gemini CLI | verified on a real chat file from a Gemini CLI fork (model-named message types) |
-| Codex, Cline, Roo Code, Cursor, Windsurf, OpenCode | synthetic fixtures only; real-file verification pending |
+| OpenCode adapter | verified on a real SQLite database (Windows, OpenCode 1.15.7: 13 episodes; search hit) |
+| Codex, Cline, Roo Code, Cursor, Windsurf | synthetic fixtures only; real-file verification pending |
 | Antigravity (desktop app 2.x / IDE / agy CLI) | verified on real files (macOS, Antigravity IDE 2.8.0: 28 transcripts → 1,063 episodes): reads `~/.gemini/antigravity*`, workspace from `conversation_summaries.db`, turns from `brain/<id>/.system_generated/logs/transcript_full.jsonl` (USER_INPUT → user, PLANNER_RESPONSE → assistant) |
 | Scope enforcement | episodes carry a `scope` (`sephira capture -scope`; new episodes default to `work`, existing ones keep their scope unless re-tagged explicitly); the MCP server's granted scopes come from `SEPHIRA_SCOPES` (unset grants all five + `propose`); results are filtered, out-of-scope calls fail with `scope_denied`, and refusals are audited as `*_denied` |
 | Secret redaction | always on: keys, tokens, JWTs, bearer and URL credentials, `password=`-style pairs become `[REDACTED:<kind>]` before hashing, storing and FTS indexing; rows captured before redaction existed are scrubbed once on first open (ids kept, stale embeddings dropped for `sephira index`, fact/proposal claims and quotes included) |
